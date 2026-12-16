@@ -6,7 +6,9 @@ const listeners=new Set(),keyboard={},positions=[];
 class Value {
   constructor(value){this.value=value;}
   interpolate(){return this.value;}
-  setValue(value){this.value=value;}
+  setValue(value){this.value=value;if(this.listener)this.listener({value});}
+  addListener(fn){this.listener=fn;return 'frame';}
+  removeListener(){this.listener=null;}
   stopAnimation(){}
 }
 const RN={
@@ -88,12 +90,102 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
     act(()=>frame().props.onLayout(event(787,1120)));
     assert.deepEqual(insets.at(-1),[851,0]);
   }
+  // 模拟壳包的原生动画。动画能在屏幕上走完，但 JS 中仍可能是拖动到一半的旧值。
+  const animations=[],timing=RN.Animated.timing;
+  RN.Animated.timing=(v,opts)=>({start(done){animations.push({v,opts,done});},stop(){}});
+  RN.PanResponder={create:panHandlers=>({panHandlers})};
+  const pagerNode=()=>app.root.findAllByType('View').find(n=>n.props.onPanResponderGrant).props;
+  const setWidth=w=>act(()=>app.root.findAllByType('View').filter(n=>n.props.onLayout)[1].props.onLayout(event(w,600)));
+  function Tabs(){
+    const [activeIndex,onChangeTab]=React.useState(0);
+    return el(modules[2187].default,{activeIndex,onChangeTab,tabs:[0,1,2].map(key=>({key,title:String(key),render:()=>null}))});
+  }
+  show(el(Tabs));setWidth(360);
+  const startDrag=dx=>act(()=>{
+    pagerNode().onPanResponderGrant();
+    pagerNode().onPanResponderMove(null,{dx});
+  });
+  const endDrag=dx=>act(()=>pagerNode().onPanResponderRelease(null,{dx,vx:0}));
+  assert.equal(pagerNode().onMoveShouldSetPanResponderCapture(null,{dx:32,dy:60}),false);
+  assert.equal(pagerNode().onMoveShouldSetPanResponderCapture(null,{dx:-34,dy:2}),true);
+  startDrag(-180);endDrag(-180);
+  assert.equal(animations.length,1);
+  const first=animations[0],x=first.v;
+  assert.equal(first.opts.toValue,-360);
+  assert.equal(first.opts.useNativeDriver,true);
+  assert.equal(x.value,-180);
+  first.done({finished:true});
+  show(el(Tabs));
+  assert.equal(animations.length,1);
+  startDrag(-20);
+  assert.equal(x.value,-380,'第二次拖动必须从已停稳的页边界开始');
+  endDrag(-200);
+  const second=animations[1];
+  assert.equal(second.opts.toValue,-720);
+  x.listener({value:-607});
+  startDrag(15);
+  assert.equal(x.value,-592,'动画中途改变方向时从最近一帧接手');
+  second.done({finished:false});
+  setWidth(800);endDrag(300);
+  assert.equal(x.value,-1600,'旋转时取消旧手势，防止旧宽度下的松手事件切错页');
+  assert.equal(animations.length,2);
+  act(()=>app.root.findAllByType('Button')[1].props.onPress());
+  assert.equal(animations.length,3);
+  assert.equal(animations.at(-1).opts.toValue,-800);
+  RN.Animated.timing=timing;
   show(el(Forum));
+  assert.equal(x.listener,null);
   assert.deepEqual(calls,[]);
   const pager=()=>app.root.findAllByType('View').filter(n=>n.props.onLayout)[1];
   act(()=>pager().props.onLayout(event(787,1000)));
   act(()=>pager().props.onLayout(event(1044,700)));
   assert.deepEqual(calls,['all','manhua','chat']);
+  // 从查看完整讨论进入，保留原楼层，并加载同一漫画的其余评论。所有发帖请求只进入测试替身。
+  const gets=[],posts=[];
+  const client=modules[648].default;
+  client.fetchGet=(url,params,ok,fail)=>{
+    const req={url,params,ok,fail,abort(){this.aborted=true;}};
+    gets.push(req);return req;
+  };
+  client.fetchPost=(url,params,ok,fail)=>posts.push({url,params,ok,fail});
+  modules[650].API_COMBIC_DETAIL='detail';modules[650].API_COMMENT_SEND='reply';
+  modules[2048]={default:'SecondaryHeader'};
+  modules[2171].useFilters=()=>({state:{}});
+  modules[2171].visible=v=>v.filter(item=>!item.hidden);
+  Object.assign(RN,{Image:'Image',ActivityIndicator:'Loading',ToastAndroid:{show(){}}});
+  RN.Keyboard.dismiss=()=>{};
+  const Topic=load('comment-topic').default;
+  const original={AID:87,CID:7,username:'甲',replys:[{CID:77},{AID:911,CID:78}]};
+  const routeFor=(aid,cid)=>el(Topic,{route:{params:{aid,cid,topic:original}},loggedIn:true,host:'',navigation:{}});
+  show(routeFor(9,7));
+  assert.equal(gets.length,0,'编号不匹配不得回退到全站');
+  show(routeFor(87,7));
+  const comments=()=>app.root.findByType('List').props;
+  const ids=()=>Array.from(comments().data,row=>row.item.CID);
+  const replyTo=idx=>act(()=>comments().renderItem({item:comments().data[idx],index:idx}).props.children[1].props.onToggleReply());
+  const page=(req,list,total)=>act(()=>req.ok({code:200,data:{list,total}}));
+  assert.deepEqual(ids(),[7,77]);
+  assert.deepEqual({...gets[1].params},{aid:'87',mode:'manhua',page:1});
+  page(gets[1],[{AID:98,CID:8},{AID:'87',CID:9,username:'乙'},original,{AID:87,CID:10,hidden:true}],5);
+  assert.deepEqual(ids(),[7,77,9]);
+  act(()=>{comments().onScrollBeginDrag();comments().onEndReached();comments().onEndReached();});
+  assert.equal(gets.length,3);assert.equal(gets[2].params.page,2);assert.equal(gets[2].params.aid,'87');
+  page(gets[2],[original,{AID:87,CID:11}],5);
+  assert.deepEqual(ids(),[7,77,9,11]);
+  act(()=>input()[0].props.onChangeText('甲的草稿'));
+  replyTo(2);
+  assert.equal(input()[0].props.value,'');
+  act(()=>input()[0].props.onChangeText('给乙的回复'));
+  const send=app.root.findAllByType('Button').at(-1).props.onPress;
+  act(()=>{send();send();});
+  assert.equal(posts.length,1);
+  assert.deepEqual({...posts[0].params},{aid:'87',comment_id:'9',comment:'给乙的回复'});
+  act(()=>posts[0].fail());
+  assert.equal(input()[0].props.value,'给乙的回复');
+  replyTo(0);assert.equal(input()[0].props.value,'甲的草稿');
+  act(()=>comments().onRefresh());act(()=>gets.at(-1).fail());
+  assert.deepEqual(ids(),[7,77,9,11]);
+  assert.equal(gets.at(-1).params.aid,'87');
   const books=Array.from({length:40},(_,id)=>({id}));
   const grid=(width,cols,data)=>el(layout.AnchoredList,{gridWidth:width,numColumns:cols,data});
   show(grid(787,5,books));
@@ -144,5 +236,5 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
   act(()=>app.unmount());
   assert.equal(listeners.size,0);
   assert.deepEqual(Object.keys(keyboard),[]);
-  console.log('PASS 根视图旋转、旧尺寸通知、键盘、草稿、面板避让、首屏请求、列表定位、后台页面和书卡弹窗');
+  console.log('PASS 根视图旋转、旧尺寸通知、键盘、草稿、面板避让、首屏请求、切页中断、同漫画评论分页、定向回复、列表定位、后台页面和书卡弹窗');
 })().catch(err=>{console.error(err);process.exitCode=1;});

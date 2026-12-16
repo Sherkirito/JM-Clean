@@ -631,7 +631,7 @@ __d(function (g, r, i, a, m, e, d) {
               width: "100%",
               maxWidth: 960,
               alignSelf: "center",
-              alignItems: "flex-start"
+              alignItems: (this.props.layout || layout.read()).width >= 720 ? "flex-start" : "stretch"
             }
           }, u.default.createElement(f.View, {
             style: [q.section, (this.props.layout || layout.read()).width >= 720 ? {
@@ -678,9 +678,14 @@ __d(function (g, r, i, a, m, e, d) {
               },
               style: {
                 padding: 5,
+                minWidth: 0,
+                minHeight: 44,
+                justifyContent: "center",
                 flex: 1
               }
             }, u.default.createElement(f.Text, {
+              numberOfLines: 1,
+              ellipsizeMode: "tail",
               style: ["1" === g.darkMode ? {
                 color: y.colors.textPrimaryDark
               } : {
@@ -691,8 +696,10 @@ __d(function (g, r, i, a, m, e, d) {
                 return _0x5d93c8.delHistory(_0x2f5fa5.title);
               },
               style: {
-                padding: 5,
-                paddingHorizontal: 10
+                minWidth: 44,
+                minHeight: 44,
+                alignItems: "center",
+                justifyContent: "center"
               }
             }, u.default.createElement(h.default, {
               name: "times",
@@ -857,7 +864,6 @@ __d(function (g, r, i, a, m, e, d) {
       borderBottomColor: y.colors.primary,
       borderBottomWidth: 1,
       color: y.colors.primary,
-      paddingVertical: 5,
       paddingHorizontal: 10,
       flexDirection: "row",
       alignItems: "center"

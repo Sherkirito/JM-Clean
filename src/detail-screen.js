@@ -290,9 +290,8 @@ __d(function (g, r, i, a, m, e, d) {
             "group": "app_detail_tab_bottom"
           }), f["default"].createElement(k["default"], {
             "goToPage": function () {
-              if(_m.detailSplit)_0x1dd2be.setState({activeTab:2});
               if(_0x1dd2be.tabsRef && _0x1dd2be.tabsRef.current)_0x1dd2be.tabsRef.current.goToPage(2,true);
-              else if(_0x1dd2be.parallax && _0x1dd2be.parallax.goToPage)_0x1dd2be.parallax.goToPage(2);
+              else _0x1dd2be.setState({activeTab:2});
             },
             "data": _0x1347bc || [],
             searchTag:_0x1dd2be.props.searchTag,

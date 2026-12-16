@@ -1,8 +1,9 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   const React=require(deps[0]),RN=require(deps[1]),colors=require(deps[2]).colors,el=React.createElement;
 
-  const DEADZONE=18,CLAIM_DX=22,CLAIM_MAX_DY=28,ANGLE_RATIO=2.2;
-  const DRAG_DAMP=0.86,EDGE_DAMP=0.18,COMMIT_FRAC=0.34,FLICK_VX=0.75,FLICK_DX=56;
+  const CLAIM_DX=22,CLAIM_MAX_DY=28,ANGLE_RATIO=2.2;
+  const COMMIT_FRAC=0.34,FLICK_VX=0.75,FLICK_DX=56;
+  const easeOut=t=>1-(1-t)*(1-t);
 
   const SwipeTabs=React.forwardRef(function SwipeTabs(props,ref){
     const tabs=Array.isArray(props.tabs)?props.tabs:[];
@@ -17,111 +18,77 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const visitedRef=React.useRef({});
     const pagerX=React.useRef(new RN.Animated.Value(0)).current;
     const activeAnimRef=React.useRef(null);
-    const stateRef=React.useRef({
-      active,count,paneW:0,prevW:0,controlled,onChangeTab:props.onChangeTab,
-      dragging:false,dragStartX:0
-    });
-    stateRef.current.active=active;
-    stateRef.current.count=count;
-    stateRef.current.controlled=controlled;
-    stateRef.current.onChangeTab=props.onChangeTab;
+    const stateRef=React.useRef({paneW:0,target:active,dragging:false,dragStartX:0});
+    Object.assign(stateRef.current,{active,count,tabs,lazy:props.lazy,controlled,onChangeTab:props.onChangeTab});
 
     if(tabs[active])visitedRef.current[tabs[active].key]=true;
     const ensureNeighbors=React.useCallback(idx=>{
+      const {tabs,lazy}=stateRef.current;
+      if(!lazy)return;
       let added=false;
       for(const k of [idx-1,idx,idx+1]){
-        if(k>=0 && k<count && tabs[k] && !visitedRef.current[tabs[k].key]){
+        if(tabs[k] && !visitedRef.current[tabs[k].key]){
           visitedRef.current[tabs[k].key]=true;
           added=true;
         }
       }
       if(added)setVisitedTick(t=>t+1);
-    },[count,tabs]);
+    },[]);
 
-    const animateTo=React.useCallback((idx,animated,vx)=>{
+    const stop=React.useCallback(()=>{
+      const anim=activeAnimRef.current;
+      activeAnimRef.current=null;
+      if(anim)anim.stop();
+    },[]);
+    const moveTo=React.useCallback((idx,animated)=>{
       const st=stateRef.current;
-      const w=st.paneW;
-      if(w<=0)return;
-      const target=-idx*w;
-      if(activeAnimRef.current && typeof activeAnimRef.current.stop==='function'){
-        activeAnimRef.current.stop();
-        activeAnimRef.current=null;
-      }
-      if(animated===false){
-        if(typeof pagerX.setValue==='function')pagerX.setValue(target);
-        return;
-      }
-      if(typeof RN.Animated.spring==='function'){
-        const anim=RN.Animated.spring(pagerX,{
-          toValue:target,
-          tension:82,
-          friction:15,
-          velocity:Math.max(-2.2,Math.min(2.2,vx||0)),
-          overshootClamping:true,
-          useNativeDriver:true
-        });
-        activeAnimRef.current=anim;
-        anim.start(()=>{if(activeAnimRef.current===anim)activeAnimRef.current=null;});
-      }else if(typeof RN.Animated.timing==='function'){
-        const anim=RN.Animated.timing(pagerX,{toValue:target,duration:220,useNativeDriver:true});
-        activeAnimRef.current=anim;
-        anim.start(()=>{if(activeAnimRef.current===anim)activeAnimRef.current=null;});
-      }else if(typeof pagerX.setValue==='function'){
-        pagerX.setValue(target);
-      }
-    },[pagerX]);
-
-    const commitIndex=React.useCallback(idx=>{
-      const st=stateRef.current;
-      const clamped=Math.max(0,Math.min(st.count-1,idx));
-      ensureNeighbors(clamped);
-      if(!st.controlled)setInnerIndex(clamped);
-      if(clamped!==st.active && typeof st.onChangeTab==='function'){
-        st.onChangeTab(clamped);
-      }
-      return clamped;
-    },[ensureNeighbors]);
+      stop();
+      st.target=idx;
+      st.dragging=false;
+      if(!st.paneW)return;
+      const target=-idx*st.paneW;
+      if(!animated){pagerX.setValue(target);return;}
+      const anim=RN.Animated.timing(pagerX,{
+        toValue:target,duration:220,easing:easeOut,useNativeDriver:true
+      });
+      activeAnimRef.current=anim;
+      anim.start(()=>{if(activeAnimRef.current===anim)activeAnimRef.current=null;});
+    },[pagerX,stop]);
 
     const goToPage=React.useCallback((idx,animated)=>{
       const st=stateRef.current;
-      const clamped=commitIndex(idx);
-      animateTo(clamped,animated!==false,0);
-    },[commitIndex,animateTo]);
+      const target=Math.max(0,Math.min(st.count-1,idx));
+      if(!st.dragging && target===st.target && animated!==false)return;
+      moveTo(target,animated!==false);
+      ensureNeighbors(target);
+      if(!st.controlled)setInnerIndex(target);
+      if(target!==st.active && st.onChangeTab)st.onChangeTab(target);
+    },[ensureNeighbors,moveTo]);
 
     React.useImperativeHandle(ref,()=>({goToPage}),[goToPage]);
-
     React.useEffect(()=>{
-      return ()=>{
-        if(activeAnimRef.current && typeof activeAnimRef.current.stop==='function'){
-          activeAnimRef.current.stop();
-        }
-      };
-    },[]);
-
-    React.useEffect(()=>{
+      // 旧版 RN 的 stopAnimation 只返回 JS 缓存。打断动画时使用原生回传的帧位置。
+      const id=pagerX.addListener(({value})=>{stateRef.current.frameX=value;});
+      return ()=>{stop();pagerX.removeListener(id);};
+    },[pagerX,stop]);
+    React.useLayoutEffect(()=>{
+      const st=stateRef.current;
       ensureNeighbors(active);
-      if(paneW<=0)return;
-      const prevW=stateRef.current.prevW;
-      stateRef.current.paneW=paneW;
-      if(Math.abs(prevW-paneW)>1){
-        stateRef.current.prevW=paneW;
-        stateRef.current.dragging=false;
-        animateTo(active,false,0);
+      if(paneW!==st.paneW){
+        st.paneW=paneW;
+        moveTo(active,false);
+      }else if(active!==st.target){
+        // 仅响应外部主动切页，父组件回传选中项时不重播动画。
+        moveTo(active,true);
       }
-    },[paneW,active,ensureNeighbors,animateTo]);
-
-    React.useEffect(()=>{
-      if(!controlled || paneW<=0 || stateRef.current.dragging)return;
-      ensureNeighbors(active);
-      animateTo(active,true,0);
-    },[active,controlled,paneW,ensureNeighbors,animateTo]);
+    },[active,paneW,ensureNeighbors,moveTo]);
 
     const panResponder=React.useMemo(()=>{
       const create=RN.PanResponder && typeof RN.PanResponder.create==='function'?RN.PanResponder.create:null;
       if(!create)return null;
       const finishGesture=(_e,gs)=>{
         const st=stateRef.current;
-        st.dragging=false;
+        if(!st.dragging)return;
         const w=st.paneW,cur=st.active,maxIdx=Math.max(0,st.count-1);
         if(w<=0){return;}
         const dx=gs.dx||0,vx=gs.vx||0;
@@ -131,59 +98,48 @@ __d(function(global,require,_i,_a,module,exports,deps){
         }else if((dx>w*COMMIT_FRAC || (vx>FLICK_VX && dx>FLICK_DX)) && cur>0){
           target=cur-1;
         }
-        const committed=commitIndex(target);
-        animateTo(committed,true,vx);
+        goToPage(target,true);
+      };
+      const claim=(_e,gs)=>{
+        const st=stateRef.current;
+        if(st.count<=1 || st.paneW<=0)return false;
+        const absX=Math.abs(gs.dx||0),absY=Math.abs(gs.dy||0);
+        if(absX<=CLAIM_DX || absY>=CLAIM_MAX_DY || absX<=absY*ANGLE_RATIO)return false;
+        return !(st.active===0 && gs.dx>0 || st.active===st.count-1 && gs.dx<0);
       };
       return create({
         onStartShouldSetPanResponder:()=>false,
-        onStartShouldSetPanResponderCapture:()=>false,
-        onMoveShouldSetPanResponderCapture:()=>false,
-        onMoveShouldSetPanResponder:(_e,gs)=>{
-          const st=stateRef.current;
-          if(st.count<=1 || st.paneW<=0)return false;
-          const absX=Math.abs(gs.dx||0),absY=Math.abs(gs.dy||0);
-          if(absX<=CLAIM_DX || absY>=CLAIM_MAX_DY || absX<=absY*ANGLE_RATIO)return false;
-          if((st.active===0 && gs.dx>0) || (st.active===st.count-1 && gs.dx<0))return false;
-          return true;
-        },
+        onMoveShouldSetPanResponderCapture:claim,
+        onMoveShouldSetPanResponder:claim,
         onPanResponderTerminationRequest:()=>false,
         onShouldBlockNativeResponder:()=>true,
         onPanResponderGrant:()=>{
           const st=stateRef.current;
           st.dragging=true;
           if(RN.Keyboard && typeof RN.Keyboard.dismiss==='function')RN.Keyboard.dismiss();
-          st.dragStartX=-st.active*st.paneW;
-          if(activeAnimRef.current && typeof activeAnimRef.current.stop==='function'){
-            activeAnimRef.current.stop();
-            activeAnimRef.current=null;
-          }
-          if(typeof pagerX.stopAnimation==='function'){
-            pagerX.stopAnimation(val=>{
-              if(typeof val==='number' && Number.isFinite(val))st.dragStartX=val;
-            });
-          }
+          // 已停稳时以真实页边界为准，不沿用上次抬手时的半页偏移。
+          st.dragStartX=activeAnimRef.current && Number.isFinite(st.frameX)?st.frameX:-st.active*st.paneW;
+          stop();
           ensureNeighbors(st.active);
         },
         onPanResponderMove:(_e,gs)=>{
           const st=stateRef.current;
           const w=st.paneW,maxIdx=Math.max(0,st.count-1);
-          if(w<=0)return;
-          const rawDx=gs.dx||0;
-          const adj=rawDx>0?Math.max(0,rawDx-DEADZONE):Math.min(0,rawDx+DEADZONE);
-          const tracked=Math.max(-w*0.96,Math.min(w*0.96,adj*DRAG_DAMP));
-          let nextX=st.dragStartX+tracked;
-          const minX=-maxIdx*w;
-          if(nextX>0)nextX=nextX*EDGE_DAMP;
-          else if(nextX<minX)nextX=minX+(nextX-minX)*EDGE_DAMP;
-          if(typeof pagerX.setValue==='function')pagerX.setValue(nextX);
+          if(!st.dragging || w<=0)return;
+          const dx=Math.max(-w,Math.min(w,gs.dx||0));
+          const nextX=Math.max(-maxIdx*w,Math.min(0,st.dragStartX+dx));
+          pagerX.setValue(nextX);
           const base=-st.active*w;
           if(nextX<base-w*0.04)ensureNeighbors(st.active+1);
           else if(nextX>base+w*0.04)ensureNeighbors(st.active-1);
         },
         onPanResponderRelease:finishGesture,
-        onPanResponderTerminate:finishGesture
+        onPanResponderTerminate:()=>{
+          const st=stateRef.current;
+          if(st.dragging)moveTo(st.active,true);
+        }
       });
-    },[pagerX,commitIndex,animateTo,ensureNeighbors]);
+    },[pagerX,goToPage,moveTo,stop,ensureNeighbors]);
 
     const onContainerLayout=ev=>{
       const w=ev && ev.nativeEvent && ev.nativeEvent.layout && ev.nativeEvent.layout.width;
@@ -195,13 +151,13 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const tabW=barW>0 && count>0?barW/count:0;
     const indicatorW=tabW>0?Math.min(54,Math.max(24,Math.round(tabW*0.48))):36;
     const indicatorLeft=(tabW-indicatorW)/2;
-    const indicatorX=count>1 && paneW>0 && tabW>0 && typeof pagerX.interpolate==='function'
+    const indicatorX=React.useMemo(()=>count>1 && paneW>0 && tabW>0
       ?pagerX.interpolate({
-        inputRange:tabs.map((_,i)=>-(count-1-i)*paneW),
-        outputRange:tabs.map((_,i)=>(count-1-i)*tabW+indicatorLeft),
+        inputRange:Array.from({length:count},(_,i)=>-(count-1-i)*paneW),
+        outputRange:Array.from({length:count},(_,i)=>(count-1-i)*tabW+indicatorLeft),
         extrapolate:'clamp'
       })
-      :indicatorLeft;
+      :indicatorLeft,[count,paneW,tabW,indicatorLeft,pagerX]);
 
     const handlers=panResponder?panResponder.panHandlers:null;
 

@@ -7,9 +7,9 @@
 </picture>
 </p>
 
-<a href="https://github.com/Sherkirito/JM-Clean/releases/download/v1.3.0/JM-Clean-1.3.0-arm64.apk"><img src="docs/media/btn-apk.png" alt="下载 APK（21.5 MB）" height="52"></a>&nbsp;&nbsp;<a href="https://github.com/Sherkirito/JM-Clean/releases/tag/v1.3.0"><img src="docs/media/btn-notes.png" alt="版本说明" height="52"></a>
+<a href="https://github.com/Sherkirito/JM-Clean/releases/download/v1.3.1/JM-Clean-1.3.1-arm64.apk"><img src="docs/media/btn-apk.png" alt="下载 APK（21.5 MB）" height="52"></a>&nbsp;&nbsp;<a href="https://github.com/Sherkirito/JM-Clean/releases/tag/v1.3.1"><img src="docs/media/btn-notes.png" alt="版本说明" height="52"></a>
 
-<sub>1.3.0 · 内部版本 41 · Android ARM64 · 包名 <code>com.jiaohua_cleaner</code>，可与原版 JM2 共存</sub>
+<sub>1.3.1 · 内部版本 42 · Android ARM64 · 包名 <code>com.jiaohua_cleaner</code>，可与原版 JM2 共存</sub>
 
 </div>
 
@@ -23,6 +23,10 @@
 - **层层深入，一键回首页**：点标签、作者、相关作品可以一层层往里翻，返回键逐层退回；每一层顶部都有房子按钮，一下回到最外层。
 
 基于 JM2 1.8.2 改造，首页、分类、讨论区、个人中心四个入口和原版的推荐编排都在，游戏、小电影、博客这些用不上的模块已经砍掉。
+
+## 1.3.1 更新
+
+修复了详情页和讨论区连续切换标签时画面突然跳回的问题。手机竖屏时，搜索记录恢复整行显示，长关键词会在末尾显示省略号。
 
 ## 平板横屏
 
@@ -56,6 +60,8 @@
 </picture>
 </p>
 
+点「查看完整讨论」后，选中的评论和楼内回复排在最上方。往下滑可以继续看这部漫画的其他评论。点某一楼的「回复」，输入框上方会显示回复对象，切换楼层时会分别保留草稿。
+
 - **随手处理**：评论菜单里可以屏蔽单条，或按账号拉黑。只在本机生效，随时能在“屏蔽管理”里撤销。
 - **预置规则**：默认开启六条，对付伪装群号、小说合集留号、表情拆号、冒用体验服、韩文网址引流和谐音留号；资源招揽、博彩开户两条按需打开。每条都可以编辑、关闭或删除。
 - **自定义规则**：支持关键词和 RE2 正则。一条简体规则能同时匹配繁体和繁简混写，正则命中时自动拉黑发言账号。
@@ -83,8 +89,8 @@
 
 ## 安装
 
-1. 在 ARM64 安卓手机或平板上下载 APK。浏览器拦截 APK 的话，可以从[版本页](https://github.com/Sherkirito/JM-Clean/releases/tag/v1.3.0)下载 ZIP，解压后安装。
-2. 已装同签名洁净版的可直接覆盖安装。1.1.0、1.1.1 和 1.2.0 正式版用户可在应用内增量更新。更早版本请下载完整 APK。
+1. 在 ARM64 安卓手机或平板上下载 APK。浏览器拦截 APK 的话，可以从[版本页](https://github.com/Sherkirito/JM-Clean/releases/tag/v1.3.1)下载 ZIP，解压后安装。
+2. 已装同签名洁净版的可直接覆盖安装。1.1.0、1.1.1、1.2.0 和 1.3.0 正式版用户可在应用内增量更新。更早版本请下载完整 APK。
 3. 首次打开选一条线路进入首页。有备份的话，在“屏蔽管理 → 备份与恢复”里导入。
 
 冷启动时会在后台检查一次 GitHub 正式版。有新版时，可以选择「应用内更新」「GitHub Release」或「稍后」。在个人设置的「软件更新」也能手动检查。匹配当前安装包时优先下载增量包，下载页也可选完整包。校验完成后，点「安装更新」进入安卓系统安装界面。
@@ -111,7 +117,7 @@ JM3 2.1.13 的更新记录里有进度导入导出和小电影分类，2.0.27 �
 
 ## 源码与构建
 
-仓库公开了 1.3.0 相对 JM2 新增和修改的应用模块、原生组件、构建补丁和回归测试。
+仓库公开了 1.3.1 相对 JM2 新增和修改的应用模块、原生组件、构建补丁和回归测试。
 
 | 目录 | 内容 |
 | --- | --- |

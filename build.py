@@ -346,19 +346,7 @@ def adapt_tablet_layout(modules):
     code = code.replace("'backgroundColor':_0x5cf23e[_0xcc595(0x191)],", "'backgroundColor':('1'===g.darkMode?'#1c1c1e':'#f8f9fa'),'borderTopWidth':0,")
     modules[1657] = code, deps
 
-    # CommentModal (2112): dark mode background & docked footer spacing & centered comicCard.
-    code, deps = modules[2112]
-    code = _replace_unique(
-        code,
-        "{'style':B[_0x7addf2(0xd1)]}",
-        "{'style':[B[_0x7addf2(0xd1)],{'backgroundColor':'1'===g.darkMode?'#121214':'#f2f3f5'}]}",
-        '2112 container dark')
-    code = _replace_unique(
-        code,
-        "'paddingBottom':0x32},'comicCard':{'padding':0x8,",
-        "'paddingBottom':0},'comicCard':{'width':'100%','maxWidth':800,'alignSelf':'center','padding':10,",
-        '2112 comicCard')
-    modules[2112] = code, deps
+    # 回复话题（2112）由 src/comment-topic.js 完整实现，避免旧组件回退到全站讨论。
 
     # NewThemeModal (2113): centered flexible composer on tablet.
     code, deps = modules[2113]
@@ -504,8 +492,8 @@ def update_version(manifest):
                 if name < len(names) and names[name] == 0x0101021b:
                     if not data[at+15] in (0x10,0x11):
                         raise ValueError('Expected integer versionCode')
-                    struct.pack_into('<I', data, at+16, 41)
-                    return replace_pool_string(data, 8, '1.8.2', '1.3.0')
+                    struct.pack_into('<I', data, at+16, 42)
+                    return replace_pool_string(data, 8, '1.8.2', '1.3.1')
         pos += length
     raise ValueError('versionCode missing')
 

@@ -53,7 +53,8 @@ __d(function(g,r,i,a,m,e,d){
           return;
         }
         const payload={comment:msg};
-        if(this.props.aid)payload.aid=this.props.aid;
+        const aid=this.props.aid || (item && Number(item.AID)>0?item.AID:null);
+        if(aid)payload.aid=aid;
         if(item && item.CID)payload.comment_id=parseInt(item.CID,10);
         if(this.props.bid)payload.bid=this.props.bid;
         this.setState({replyText:'',activeReplyCid:null,isCommentResultLoading:true});
@@ -68,7 +69,8 @@ __d(function(g,r,i,a,m,e,d){
         const avatarBase=Setting && Setting.info && Setting.info.img_host?Setting.info.img_host+'/media/users/':'';
         const replies=Array.isArray(item.replys)?item.replys.filter(x=>x&&typeof x==='object'):[];
         const isEditing=this.state.activeReplyCid===item.CID;
-        const allowInlineReply=!hideReplyInput&&!commentOpenModal;
+        const openTopic=commentOpenModal && Number(item.AID)>0 && Number(item.CID)>0;
+        const allowInlineReply=!hideReplyInput&&!openTopic;
 
         return el(RN.View,{style:{width:'100%',maxWidth:820,alignSelf:'center',paddingHorizontal:10,paddingVertical:6}},
           el(RN.View,{
@@ -105,17 +107,17 @@ __d(function(g,r,i,a,m,e,d){
             overflow:'hidden',
             backgroundColor:dark?'#252528':'#f7f8fa'
           }
-        },replies.map((rep,idx)=>el(CommentCard,{
+        },(openTopic?replies.slice(0,2):replies).map((rep,idx)=>el(CommentCard,{
           key:String(rep.CID||idx),
           avatarBasePath:avatarBase,
           item:rep,
           isReply:true,
           inDetail:!!aid
         }))),
-        !hideReplyInput && !!commentOpenModal && el(RN.TouchableOpacity,{
+        !hideReplyInput && openTopic && el(RN.TouchableOpacity,{
           accessibilityRole:'button',
           activeOpacity:0.75,
-          onPress:()=>Member&&Member.isLogin===true?nav.navigate('CommentModal',{aid:item.AID}):this.toggleLoginModal(),
+          onPress:()=>nav.navigate('CommentModal',{aid:item.AID,cid:item.CID,topic:item}),
           style:{
             flexDirection:'row',
             alignItems:'center',
@@ -127,7 +129,7 @@ __d(function(g,r,i,a,m,e,d){
             backgroundColor:dark?'#202024':'#fafafa'
           }
         },
-        el(RN.Text,{style:{fontSize:13,color:muted}},lang('給個回應')+' / 查看完整讨论'),
+        el(RN.Text,{style:{fontSize:13,color:muted}},lang('查看完整讨论')+' / '+lang('回复')),
         el(RN.View,{style:{flexDirection:'row',alignItems:'center'}},
           el(Icon,{name:'reply',size:13,color:colors.secondary}))),
         allowInlineReply && isEditing && el(RN.View,{
