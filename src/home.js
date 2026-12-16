@@ -4,11 +4,12 @@ __d(function (global, require, _i, _a, module, exports, deps) {
   const Library=require(deps[7]).default, Card=require(deps[8]).default, card=require(deps[9]).comicVerticalListStyle;
   const theme=require(deps[10]).mainStyle, week=require(deps[11]), lang=require(deps[12]).lang;
   // Android's Image ignores resizeMode for animated GIF resources and crops the banner; Glide stretches it.
-  const FastImage=require(deps[13]);
+  const FastImage=require(deps[13]), layout=require(deps[14]);
   const el=React.createElement;
   function albums(list) {
     return Array.isArray(list) ? list.filter(item=>item && (typeof item.id==='number' || typeof item.id==='string')) : null;
   }
+  const rowIds=row=>row.kind==='cards'?row.value.map(book=>'a'+book.id):[row.key];
   class Home extends React.Component {
     constructor(props) {
       super(props);
@@ -55,29 +56,30 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     retry(label,action) {return el(RN.TouchableOpacity,{onPress:action,accessibilityRole:'button',style:{padding:16}},
       el(RN.Text,{style:{textAlign:'center',color:'#e88735'}},label));}
     renderRow({item}) {
-      const dark=global.darkMode==='1';
+      const dark=global.darkMode==='1', m=this.props.layout || layout.read(layout.tabAvailWidth());
       if(item.kind==='shelf')return el(item.value.type==='library'?Library:Shelf,{item:item.value});
       if(item.kind==='heading')return el(RN.View,{style:dark?theme.newestDark:theme.newest},el(RN.Text,{style:dark?theme.newestTitleDark:theme.newestTitle},lang('最新上傳')));
       return el(RN.View,{style:dark?theme.newestColumnDark:theme.newestColumn},item.value.map(album=>
-        el(Card,{key:String(album.id),item:album,categoryStyle:card.listCategory,containerStyle:card.listCardContainer})));
+        el(Card,{key:String(album.id),item:album,categoryStyle:card.listCategory,containerStyle:{width:m.cardWidth,padding:3}})));
     }
     render() {
-      const s=this.state, data=s.shelves.map((s,i)=>({kind:'shelf',key:'s'+i+'-'+(s.id||s.type),value:s}));
+      const s=this.state, m=this.props.layout || layout.read(layout.tabAvailWidth()), cols=m.cols;
+      const data=s.shelves.map((s,i)=>({kind:'shelf',key:'s'+i+'-'+(s.id||s.type),value:s}));
       data.push({kind:'heading',key:'latest'});
-      for(let i=0;i<s.latest.length;i+=3)data.push({kind:'cards',key:'a'+s.latest[i].id,value:s.latest.slice(i,i+3)});
+      for(let i=0;i<s.latest.length;i+=cols)data.push({kind:'cards',key:'a'+s.latest[i].id,value:s.latest.slice(i,i+cols)});
       return el(RN.View,{style:[theme.container,{flex:1,backgroundColor:global.darkMode==='1'?'#232323':'#fff'}]},
         el(RN.StatusBar,{translucent:true,backgroundColor:'#232323',barStyle:'light-content'}),
         el(Toolbar,{homeToolbar:true,onLines:()=>this.props.navigation.navigate('LineSettings',{returnToMain:true}),backgroundOpacity:'#232323'}),
-        el(RN.FlatList,{data:data,keyExtractor:row=>row.key,renderItem:this.renderRow,windowSize:5,initialNumToRender:3,
+        el(layout.AnchoredList,{gridWidth:m.availWidth,rowIds,extraData:cols,data:data,keyExtractor:row=>row.key,renderItem:this.renderRow,windowSize:5,initialNumToRender:3,
           maxToRenderPerBatch:3,refreshing:s.refreshing,onRefresh:this.refresh,
           onEndReached:()=>{if(!s.latestError && s.latest.length)this.load(false);},onEndReachedThreshold:0.4,
-          ListHeaderComponent:el(RN.View,null,el(Shortcuts),el(RN.TouchableOpacity,{accessibilityLabel:'每周更新',onPress:()=>this.props.navigation.navigate('Week'),style:{marginBottom:10}},
-            el(FastImage,{source:week,resizeMode:'stretch',style:{width:'100%',aspectRatio:1/0.123}})),
+          ListHeaderComponent:el(RN.View,null,el(Shortcuts),el(RN.TouchableOpacity,{accessibilityLabel:'每周更新',onPress:()=>this.props.navigation.navigate('Week'),style:{marginBottom:10,width:'100%',maxWidth:820,alignSelf:'center'}},
+            el(FastImage,{source:week,resizeMode:'stretch',style:{width:'100%',aspectRatio:1/0.123,maxHeight:112}})),
             s.feedError && this.retry('推荐加载失败，点击重试',this.refresh)),
           ListFooterComponent:s.latestError ? this.retry('最新上传加载失败，点击重试',()=>this.load(!s.latest.length)) :
             s.busy ? el(RN.ActivityIndicator,{color:'#ff903e',style:{padding:12}}) : null}));
     }
   }
   Object.defineProperty(exports,'__esModule',{value:true});
-  exports.default=Home;
-},803,[55,2,650,648,808,1420,1422,1598,1424,1620,809,1651,651,730]);
+  exports.default=layout.withLayout(Home,true);
+},803,[55,2,650,648,808,1420,1422,1598,1424,1620,809,1651,651,730,2186]);

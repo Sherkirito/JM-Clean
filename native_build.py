@@ -32,10 +32,10 @@ def declare_picker(manifest):
         start=struct.pack('<HHIIIII6H',0x102,16,36+20*len(attrs),0,none,none,idx,20,20,len(attrs),0,0,0)
         end=struct.pack('<HHIIIII',0x103,16,24,0,none,none,idx)
         return start+b''.join(attrs)+children+end
-    activity=element('activity',[attr('name',3,index('org.jmclean.backup.BackupActivity')),attr('exported',0x12,0),attr('configChanges',0x11,0x4a0)])
+    activity=element('activity',[attr('name',3,index('org.jmclean.backup.BackupActivity')),attr('exported',0x12,0),attr('configChanges',0x11,0xfb0)])
     provider=element('provider',[attr('name',3,index('org.jmclean.backup.BackupProvider')),attr('exported',0x12,0),attr('authorities',3,index('com.jiaohua_cleaner.jmbackup'))])
-    gate=element('activity',[attr('name',3,index('org.jmclean.backup.OfflineVerification')),attr('exported',0x12,0),attr('configChanges',0x11,0x4a0)])
-    updater=element('activity',[attr('name',3,index('org.jmclean.backup.UpdateActivity')),attr('exported',0x12,0)])
+    gate=element('activity',[attr('name',3,index('org.jmclean.backup.OfflineVerification')),attr('exported',0x12,0),attr('configChanges',0x11,0xfb0)])
+    updater=element('activity',[attr('name',3,index('org.jmclean.backup.UpdateActivity')),attr('exported',0x12,0),attr('configChanges',0x11,0xfb0)])
     apk_provider=element('provider',[attr('name',3,index('org.jmclean.backup.UpdateFileProvider')),attr('exported',0x12,0),
                                      attr('authorities',3,index('com.jiaohua_cleaner.jmupdate')),attr('grantUriPermissions',0x12,0xffffffff)])
     rest=bytearray(data[8+size:])
@@ -63,6 +63,7 @@ def declare_picker(manifest):
     output=bytearray()
     pos=skip=0
     inserted=False
+    unlocked_orientation=unlocked_config=0
     while pos<len(rest):
         tag,_,length=struct.unpack_from('<HHI',rest,pos)
         if length<8 or pos+length>len(rest):
@@ -81,6 +82,18 @@ def declare_picker(manifest):
                         if pair in excluded:
                             found.add(pair)
                             skip=1
+                        elif pair==('activity','com.jiaohua_browser.MainActivity'):
+                            for j in range(count):
+                                jat=pos+16+start+stride*j
+                                jns,jkey=struct.unpack_from('<II',rest,jat)
+                                if jns==android and jkey<len(resource_ids):
+                                    rid=resource_ids[jkey]
+                                    if rid==0x0101001e and rest[jat+15] in (0x10,0x11):
+                                        struct.pack_into('<I',rest,jat+16,0xffffffff)
+                                        unlocked_orientation+=1
+                                    elif rid==0x0101001f and rest[jat+15] in (0x10,0x11):
+                                        struct.pack_into('<I',rest,jat+16,0xfb0)
+                                        unlocked_config+=1
                         break
         if not skip:
             if tag==0x103 and struct.unpack_from('<I',rest,pos+20)[0]==index('application'):
@@ -92,6 +105,8 @@ def declare_picker(manifest):
         pos+=length
     if not inserted or skip or excluded!=found:
         raise ValueError(f'Unexpected shell manifest, missing removals: {excluded-found}')
+    if unlocked_orientation!=1 or unlocked_config!=1:
+        raise ValueError(f'Unexpected MainActivity orientation/config attrs: {unlocked_orientation}, {unlocked_config}')
     rest=output
     contents.extend(bytes(-len(contents)%4))
     start=header+4*len(offsets)

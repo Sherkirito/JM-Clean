@@ -4,7 +4,7 @@ __d(function(g, r, i, a, m, e, d) {
         value: !0
     }), e.default = void 0;
     var n = t(r(d[1])), o = t(r(d[2])), l = t(r(d[3])), s = t(r(d[4])), u = t(r(d[5])), f = A(r(d[6])), c = r(d[7]), h = t(r(d[8])), p = r(d[9]), b = r(d[10]), y = r(d[11]), v = r(d[12]), S = r(d[13]), w = t(r(d[14])), C = t(r(d[15])), x = t(r(d[16])), E = t(r(d[17])), R = t(r(d[18])), T = t(r(d[19])), k = t(r(d[20])), _ = t(r(d[21])), B = t(r(d[22])), M = t(r(d[23])), D = t(r(d[24])), V = t(r(d[25])), I = (t(r(d[26])), 
-    t(r(d[27]))), O = A(r(d[28])), P = t(r(d[29])), W = r(d[30]), z = t(r(d[31]));
+    t(r(d[27]))), O = A(r(d[28])), P = t(r(d[29])), W = r(d[30]), z = t(r(d[31])), layout = r(d[33]);
     function ignoreScroll() {}
     function j(_0x1bffc8) {
         if ("function" != typeof WeakMap) return null;
@@ -221,7 +221,7 @@ __d(function(g, r, i, a, m, e, d) {
                         refreshData: this.onRefresh
                     }),
                     header: f.default.createElement(c.View, null),
-                    parallaxHeight: 300,
+                    parallaxHeight: Math.min(272, Math.max(258, Math.round((this.props.layout || layout.read(layout.tabAvailWidth())).height * 0.34))),
                     headerHeight: 0,
                     headerSize: function() {},
                     disableScroll: _0x4316c6,
@@ -331,7 +331,7 @@ __d(function(g, r, i, a, m, e, d) {
             }
         };
     })(N);
-    e.default = F;
+    e.default = layout.withLayout(F, !0);
     var U = c.StyleSheet.create({
         tabText: {
             fontSize: 14,
@@ -369,4 +369,4 @@ __d(function(g, r, i, a, m, e, d) {
             fontWeight: "bold"
         }
     });
-}, 1871, [ 1, 155, 156, 157, 159, 162, 55, 2, 1872, 410, 731, 1425, 1918, 729, 718, 1919, 2017, 2021, 2022, 2024, 2025, 2033, 2162, 2037, 2038, 2039, 1629, 730, 650, 805, 651, 1635, 2185 ]);
+}, 1871, [ 1, 155, 156, 157, 159, 162, 55, 2, 1872, 410, 731, 1425, 1918, 729, 718, 1919, 2017, 2021, 2022, 2024, 2025, 2033, 2162, 2037, 2038, 2039, 1629, 730, 650, 805, 651, 1635, 2185, 2186 ]);

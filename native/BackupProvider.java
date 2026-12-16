@@ -26,6 +26,13 @@ public final class BackupProvider extends ContentProvider {
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         List<String> parts = uri.getPathSegments();
+        if ("r".equals(mode) && parts.size()==3 && "ui".equals(parts.get(0)) && "immersive".equals(parts.get(1))) {
+            Immersive.set(Updates.get(getContext()).currentActivity(), "1".equals(parts.get(2)));
+            try {
+                ParcelFileDescriptor[] reply=ParcelFileDescriptor.createPipe();
+                reply[1].close();return reply[0];
+            } catch(java.io.IOException e){throw new FileNotFoundException(e.getMessage());}
+        }
         if ("r".equals(mode) && parts.size()==1 && "update".equals(parts.get(0))) {
             getContext().startActivity(new Intent(getContext(),UpdateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             try {

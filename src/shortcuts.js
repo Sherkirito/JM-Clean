@@ -14,7 +14,8 @@ __d(function (g, r, i, a, m, e, d) {
     v = w(r(d[9])),
     y = r(d[10]),
     b = r(d[11]),
-    k = r(d[12]);
+    k = r(d[12]),
+    layout = r(d[13]);
   function h(_0x21418b) {
     if ("function" != typeof WeakMap) return null;
     var _0x30e00b = new WeakMap(),
@@ -138,13 +139,19 @@ __d(function (g, r, i, a, m, e, d) {
             backgroundColor: "1" === g.darkMode ? b.colors.backgroundDark : "white",
             flex: 1,
             flexDirection: "row",
+            justifyContent: "center",
             paddingLeft: 10,
             paddingRight: 10,
             marginBottom: 20,
             minHeight: 50
           }
         }, f.default.createElement(p.View, {
-          style: [k.topBarStyle.topBar, "1" === g.darkMode && {
+          style: [k.topBarStyle.topBar, {
+            width: "100%",
+            maxWidth: 840,
+            alignSelf: "center",
+            justifyContent: "space-around"
+          }, "1" === g.darkMode && {
             backgroundColor: b.colors.backgroundDark
           }]
         }, _0x11d9f4.map(function (_0x541a4f, _0x1d89f6) {
@@ -171,5 +178,5 @@ __d(function (g, r, i, a, m, e, d) {
       }
     }]), _0xc26b9b;
   }(f.Component);
-  e.default = O;
-}, 1420, [1, 155, 156, 157, 159, 162, 55, 2, 810, 825, 651, 729, 1421]);
+  e.default = layout.withLayout(O, !0);
+}, 1420, [1, 155, 156, 157, 159, 162, 55, 2, 810, 825, 651, 729, 1421, 2186]);

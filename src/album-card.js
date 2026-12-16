@@ -3,7 +3,7 @@ __d(function(g, r, i, a, m, e, d) {
     Object.defineProperty(e, "__esModule", {
         value: !0
     }), e.default = void 0;
-    var o = t(r(d[1])), n = t(r(d[2])), l = t(r(d[3])), s = t(r(d[4])), c = t(r(d[5])), u = t(r(d[6])), f = F(r(d[7])), p = r(d[8]), h = F(r(d[9])), y = r(d[10]), v = t(r(d[11])), b = r(d[12]), S = r(d[13]), w = F(r(d[14])), _ = r(d[15]), E = r(d[16]), I = t(r(d[17])), T = t(r(d[18])), k = t(r(d[19])), R = t(r(d[20])), x = r(d[21]);
+    var o = t(r(d[1])), n = t(r(d[2])), l = t(r(d[3])), s = t(r(d[4])), c = t(r(d[5])), u = t(r(d[6])), f = F(r(d[7])), p = r(d[8]), h = F(r(d[9])), y = r(d[10]), v = t(r(d[11])), b = r(d[12]), S = r(d[13]), w = F(r(d[14])), _ = r(d[15]), E = r(d[16]), I = t(r(d[17])), T = t(r(d[18])), k = t(r(d[19])), R = t(r(d[20])), x = r(d[21]), layout = r(d[23]);
     function P(_0x505894) {
         if ("function" != typeof WeakMap) return null;
         var _0x65fc66 = new WeakMap, _0x365fd4 = new WeakMap;
@@ -93,14 +93,15 @@ __d(function(g, r, i, a, m, e, d) {
                         loading: !0,
                         loadStart: !1,
                         imageScaleValue: new p.Animated.Value(0),
-                        isModalVisible: !1,
+                        // 未使用的弹窗不挂载，避免每张卡片都监听窗口变化和返回键。
+                        isModalVisible: null,
                         actionId: 0,
                         checked: !1,
                         pressed_Like: null,
                         pressed_Favorite: null,
                         selected: (0, _.lang)("選擇資料夾"),
                         folder_list: [],
-                        isFolderVisible: !1
+                        isFolderVisible: null
                     }, _0xe7a69d.setModalState = function(_0x4e861a) {
                         _0xe7a69d.setState({
                             isModalVisible: _0x4e861a
@@ -320,7 +321,8 @@ __d(function(g, r, i, a, m, e, d) {
                         if (_0x5c68f2.props.beforeOpen) _0x5c68f2.props.beforeOpen();
                         return _0x5c68f2._onPressRow(_0x3e58d3.id, _0x4d743f);
                     }
-                }, f.default.createElement(v.default, {
+                }, _0x5678fa !== null && f.default.createElement(v.default, {
+                    onModalHide:()=>this.setState(s=>s.isFolderVisible===false?{isFolderVisible:null}:null),
                     isVisible: _0x5678fa,onBackButtonPress:()=>_0x5c68f2.setModalFileState(false),
                     onSwipeComplete: function() {
                         return _0x5c68f2.setModalFileState(!1);
@@ -329,7 +331,11 @@ __d(function(g, r, i, a, m, e, d) {
                     style: {
                         backgroundColor: "white",
                         justifyContent: "center",
-                        padding: 20
+                        padding: 20,
+                        width: "100%",
+                        maxWidth: 420,
+                        alignSelf: "center",
+                        borderRadius: 8
                     }
                 }, f.default.createElement(p.TouchableOpacity, {
                     title: "Hide modal",
@@ -387,10 +393,24 @@ __d(function(g, r, i, a, m, e, d) {
                     },
                     title: (0, _.lang)("確認")
                 }))), f.default.createElement(p.View, {
-                    style: [ _0x3849b5 || L.listitem, {
+                    style: [ _0x3849b5 || {
+                        width: layout.shelfMetrics(layout.tabAvailWidth()).cardWidth,
+                        height: "auto",
+                        paddingTop: 5,
+                        padding: 3
+                    }, {
                         opacity: this.state.checked && _0x56cdb4 ? .6 : 1
                     } ]
-                }, f.default.createElement(p.View, null, _0x4e7b12 && _0x317221 && f.default.createElement(p.View, {
+                }, f.default.createElement(p.View, {
+                    style: {
+                        position: "relative",
+                        width: "100%",
+                        aspectRatio: 0.75,
+                        marginTop: 5,
+                        borderRadius: 5,
+                        overflow: "hidden"
+                    }
+                }, _0x4e7b12 && _0x317221 && f.default.createElement(p.View, {
                     style: {
                         position: "absolute",
                         top: 10,
@@ -413,13 +433,23 @@ __d(function(g, r, i, a, m, e, d) {
                 }, _0x3e58d3.category.title)), this.props.readingProgress ? f.default.createElement(r(d[22]).default, {
                     item: _0x3e58d3,
                     host: _0x26ff7f.info.img_host,
-                    style: _0x109dc8 || L.itemImage
+                    style: _0x109dc8 ? [ L.itemImage, _0x109dc8 ] : L.itemImage
                 }) : f.default.createElement(p.Image, {
                     source: {
                         uri: _0x16b038
                     },
-                    style: _0x109dc8 || L.itemImage
-                }), !this.props.readingProgress && !_0x1b5fe6 && f.default.createElement(p.TouchableOpacity, {
+                    style: _0x109dc8 ? [ L.itemImage, _0x109dc8 ] : L.itemImage
+                }), _0x56cdb4 && f.default.createElement(p.View, {
+                    style: {
+                        position: "absolute",
+                        top: 8,
+                        left: 8,
+                        zIndex: 999
+                    }
+                }, f.default.createElement(I.default, {
+                    boxType: "square",
+                    value: this.state.checked
+                })), !this.props.readingProgress && !_0x1b5fe6 && f.default.createElement(p.TouchableOpacity, {
                     accessibilityRole: "button", accessibilityLabel: liked ? "已点赞" : "点赞",
                     onPress: this.handleLike,
                     style: {
@@ -464,24 +494,7 @@ __d(function(g, r, i, a, m, e, d) {
                     style: L.item
                 }, f.default.createElement(p.View, {
                     style: L.itemContent
-                }, _0x56cdb4 && f.default.createElement(p.View, {
-                    style: {
-                        zIndex: 0
-                    }
-                }, f.default.createElement(I.default, {
-                    boxType: "square",
-                    style: "ios" === p.Platform.OS ? {
-                        position: "absolute",
-                        top: -160,
-                        left: 10,
-                        zIndex: 9999
-                    } : {
-                        position: "absolute",
-                        top: -160,
-                        zIndex: 9999
-                    },
-                    value: this.state.checked
-                })), f.default.createElement(p.Text, {
+                }, f.default.createElement(p.Text, {
                     style: [ L.comicName, "1" === g.darkMode ? {
                         color: E.colors.textPrimaryDark
                     } : {} ],
@@ -493,7 +506,8 @@ __d(function(g, r, i, a, m, e, d) {
                 _.lang)("單集")), !_0x1b5fe6 && f.default.createElement(p.Text, {
                     numberOfLines: 1,
                     style: L.author
-                }, this.props.readingProgress || _0x3e58d3.author))))), f.default.createElement(v.default, {
+                }, this.props.readingProgress || _0x3e58d3.author))))), _0x2509ff !== null && f.default.createElement(v.default, {
+                    onModalHide:()=>this.setState(s=>s.isModalVisible===false?{isModalVisible:null}:null),
                     isVisible: _0x2509ff,onBackButtonPress:()=>_0x5c68f2.setModalState(false),
                     onSwipeComplete: function() {
                         return _0x5c68f2.setModalState(!1);
@@ -604,9 +618,8 @@ __d(function(g, r, i, a, m, e, d) {
             fontSize: 12
         },
         itemImage: {
-            marginTop: 5,
             width: "100%",
-            height: 160,
+            height: "100%",
             borderRadius: 5
         },
         itemContent: {},
@@ -624,4 +637,4 @@ __d(function(g, r, i, a, m, e, d) {
             color: E.colors.textPrimaryDark
         }
     });
-}, 1424, [ 1, 440, 155, 156, 157, 159, 162, 55, 2, 825, 410, 827, 1425, 1426, 650, 651, 729, 1427, 718, 810, 648, 1429, 2164 ]);
+}, 1424, [ 1, 440, 155, 156, 157, 159, 162, 55, 2, 825, 410, 827, 1425, 1426, 650, 651, 729, 1427, 718, 810, 648, 1429, 2164, 2186 ]);

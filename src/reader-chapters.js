@@ -1,7 +1,8 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   const React=require(deps[0]),RN=require(deps[1]),colors=require(deps[2]).colors,el=React.createElement;
-  const lang=require(deps[3]).lang,size=10,groupWidth=88;
+  const lang=require(deps[3]).lang,layout=require(deps[4]),size=10,groupWidth=88;
   function Chapters({chapter,onSelect}){
+    const m=layout.useLayout(false),cols=m.readerSideDrawer?3:m.width>=600?4:2,itemWidth=(100/cols)+'%';
     const series=Array.isArray(chapter.series)?chapter.series:[];
     const current=series.findIndex(item=>item && String(item.id)===String(chapter.id));
     const [group,setGroup]=React.useState(Math.max(0,Math.floor(current/size)));
@@ -30,7 +31,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
           if(!item || item.id==null)return null;
           const active=String(item.id)===String(chapter.id),episode=item.sort||item.episode||start+i+1;
           const title=lang('第 '+episode+' 话'),name=String(item.name||'').trim();
-          return el(RN.View,{key:String(item.id),style:{width:'50%',padding:3}},el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:title,accessibilityState:{selected:active},
+          return el(RN.View,{key:String(item.id),style:{width:itemWidth,padding:3}},el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:title,accessibilityState:{selected:active},
             onPress:()=>onSelect(item,episode),style:{minHeight:48,borderRadius:5,paddingHorizontal:10,paddingVertical:6,justifyContent:'center',
               backgroundColor:active?colors.secondary:dark?'#323232':colors.primary}},
             el(RN.Text,{style:{fontSize:14,fontWeight:active?'bold':'normal',color:active?'white':visited.has(String(item.id))?colors.secondary:ink}},title),
@@ -38,4 +39,4 @@ __d(function(global,require,_i,_a,module,exports,deps){
         })));
   }
   Object.defineProperty(exports,'__esModule',{value:true});exports.default=Chapters;
-},2166,[55,2,729,651]);
+},2166,[55,2,729,651,2186]);

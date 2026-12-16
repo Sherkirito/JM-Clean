@@ -26,7 +26,9 @@ __d(function (g, r, i, a, m, e, d) {
     C = r(d[20]),
     M = r(d[21]),
     O = A(r(d[22])),
-    P = t(r(d[23]));
+    P = t(r(d[23])),
+    _layout = r(d[25]),
+    SwipeTabs = r(d[26]).default;
   function V(_0x21ec1f) {
     var _0x645e23 = {
       "ckhlr": function (_0x2b033f, _0x10a9e3) {
@@ -277,54 +279,63 @@ __d(function (g, r, i, a, m, e, d) {
           },
           _0x1dd2be;
         return (0, o["default"])(this, _0x1e35e6), (_0x1dd2be = _0x2a57ae.call(this, _0x6f6025)).renderIntro = function () {
-          var _0x1347bc = (_0x1dd2be.props.localAlbum || _0x1dd2be.state.album);
+          var _0x1347bc = (_0x1dd2be.props.localAlbum || _0x1dd2be.state.album),
+            _m = _0x1dd2be.props.layout || _layout.read(),
+            _pw = _m.detailSplit ? (_m.width - Math.min(380, Math.round(_m.width * 0.36))) : _m.width;
           return f["default"].createElement(p.View, {
             "style": j.container
           }, f["default"].createElement(D["default"], {
-            "width": _["default"].window.width,
-            "height": _["default"].window.width / 728 * 90,
+            "width": _pw,
+            "height": _pw / 728 * 90,
             "group": "app_detail_tab_bottom"
           }), f["default"].createElement(k["default"], {
             "goToPage": function () {
-              if(_0x1dd2be.parallax && _0x1dd2be.parallax.goToPage)_0x1dd2be.parallax.goToPage(2);
+              if(_m.detailSplit)_0x1dd2be.setState({activeTab:2});
+              if(_0x1dd2be.tabsRef && _0x1dd2be.tabsRef.current)_0x1dd2be.tabsRef.current.goToPage(2,true);
+              else if(_0x1dd2be.parallax && _0x1dd2be.parallax.goToPage)_0x1dd2be.parallax.goToPage(2);
             },
             "data": _0x1347bc || [],
             searchTag:_0x1dd2be.props.searchTag,
             "handleModal": _0x1dd2be.handleModal
           }), f["default"].createElement(D["default"], {
-            "width": _["default"].window.width,
-            "height": _["default"].window.width / 728 * 90,
+            "width": _pw,
+            "height": _pw / 728 * 90,
             "group": "app_detail_introduction_bottom"
           }));
         }, _0x1dd2be.renderList = function () {
           var _0x199349 = (_0x1dd2be.props.localAlbum || _0x1dd2be.state.album),
-            _0x366ead = _0x1dd2be.state.reload;
+            _0x366ead = _0x1dd2be.state.reload,
+            _m = _0x1dd2be.props.layout || _layout.read(),
+            _pw = _m.detailSplit ? (_m.width - Math.min(380, Math.round(_m.width * 0.36))) : _m.width;
           return f["default"].createElement(p.View, {
             "style": [j.container, "1" === g.darkMode ? j.darkBackground : {}]
           }, f["default"].createElement(D["default"], {
-            "width": _["default"].window.width,
-            "height": _["default"].window.width / 728 * 90,
+            "width": _pw,
+            "height": _pw / 728 * 90,
             "group": "app_detail_tab_bottom"
           }), !_0x366ead && f["default"].createElement(S["default"], {
             "navigation": _0x1dd2be.props.navigation,
             "data": _0x199349,
+            "paneWidth": _pw,
             openLocalChapter:_0x1dd2be.props.openLocalChapter,
             "showDefault":true
           }), f["default"].createElement(D["default"], {
-            "width": _["default"].window.width,
-            "height": _["default"].window.width / 728 * 90,
+            "width": _pw,
+            "height": _pw / 728 * 90,
             "group": "app_detail_introduction_bottom"
           }));
         }, _0x1dd2be.renderComment = function () {
           if(_0x1dd2be.props.localAlbum)return _0x1dd2be.props.localComments;
           var _0x2d60da = _0x1dd2be.props.Detail,
             _0x1692f0 = _0x1dd2be.state.commentOnEnd,
-            _0x56387b = (_0x1dd2be.props.localAlbum || _0x1dd2be.state.album);
+            _0x56387b = (_0x1dd2be.props.localAlbum || _0x1dd2be.state.album),
+            _m = _0x1dd2be.props.layout || _layout.read(),
+            _pw = _m.detailSplit ? (_m.width - Math.min(380, Math.round(_m.width * 0.36))) : _m.width;
           return f["default"].createElement(p.View, {
             "style": j.container
           }, f["default"].createElement(D["default"], {
-            "width": _["default"].window.width,
-            "height": _["default"].window.width / 728 * 90,
+            "width": _pw,
+            "height": _pw / 728 * 90,
             "group": "app_detail_tab_bottom"
           }), f["default"].createElement(p.View, {
             "style": [j.commentContainer, "1" === g.darkMode ? j.darkBackground : {}]
@@ -340,11 +351,11 @@ __d(function (g, r, i, a, m, e, d) {
             "scrollEnabled": false,
             "footerInputContainerStyle": j.footerInputContainerStyle
           }), f["default"].createElement(D["default"], {
-            "width": _["default"].window.width,
-            "height": _["default"].window.width / 728 * 90,
+            "width": _pw,
+            "height": _pw / 728 * 90,
             "group": "app_detail_introduction_bottom"
           }));
-        }, _0x1dd2be.renderForeground = function () {
+        }, _0x1dd2be.renderForeground = function (splitPane) {
           var _0x195e6c,
             _0x57708d = _0x1dd2be.props,
             _0x2649de = _0x57708d.Detail,
@@ -352,11 +363,13 @@ __d(function (g, r, i, a, m, e, d) {
             _0x1c5be6 = _0x57708d.Member,
             _0x44a64c = _0x1dd2be.state.reload,
             _0x43de1a = (_0x1dd2be.props.localAlbum || _0x1dd2be.state.album),
-            _0x15c939 = Math.floor(0.45 * _["default"].window.height),
+            _m = _0x1dd2be.props.layout || _layout.read(),
+            _0x15c939 = splitPane ? Math.min(340, Math.max(220, Math.floor(0.36 * _m.height))) : Math.min(280, Math.max(220, Math.floor(0.28 * _m.height))),
             _0x10342c = _0x43de1a.offline?_0x43de1a.cover:_0x48246e.info.img_host + "/media/albums/" + _0x43de1a.id + ".jpg?v=" + _0x43de1a.addtime;
           return !_0x44a64c && f["default"].createElement(x["default"], {
             "navigation": _0x1dd2be.props.navigation,
             "backgroundHeight": _0x15c939,
+            "splitPane": !!splitPane,
             "preview_image": _0x10342c,
             "data": _0x43de1a,
             openLocalChapter:_0x1dd2be.props.openLocalChapter,
@@ -378,7 +391,7 @@ __d(function (g, r, i, a, m, e, d) {
           const generation=view.generation=(view.generation||0)+1;
           if(view.task)view.task.abort();
           if(!/^[1-9][0-9]*$/.test(id)){view.setState({album:null,busy:false,error:'无效的漫画编号'});return;}
-          view.setState({album:null,busy:true,error:null});
+          view.setState({album:null,busy:true,error:null,activeTab:0});
           view.task=view.props.detail(w.API_COMBIC_DETAIL,{id},true,(album,error)=>{
             if(view.live && view.generation===generation)view.setState({album,busy:false,error:album?null:error});
           });
@@ -389,8 +402,9 @@ __d(function (g, r, i, a, m, e, d) {
           "scroll": new p.Animated.Value(0),
           "commentOnEnd": false,
           "isReady": false,
-          "modalVisible": false
-        }, _0x1dd2be.scrollTabViewRef = f["default"].createRef({}), _0x1dd2be;
+          "modalVisible": false,
+          "activeTab": 0
+        }, _0x1dd2be.tabsRef = f["default"].createRef(), _0x1dd2be.scrollTabViewRef = f["default"].createRef({}), _0x1dd2be;
       }
       return (0, l["default"])(_0x1e35e6, [{
         "key": "componentDidMount",
@@ -419,11 +433,89 @@ __d(function (g, r, i, a, m, e, d) {
             _0x419ee8 = _0x48564c.commentOnEnd,
             _0x9f6d01 = _0x48564c.isReady,
             _0x2b6f1a = _0x48564c.modalVisible,
-            _0x47c960 = Math.floor(0.35 * _["default"].window.height);
+            _m = this.props.layout || _layout.read(),
+            _0x15c939 = Math.min(340, Math.max(220, Math.floor(0.36 * _m.height))),
+            _0x47c960 = Math.floor(0.8 * _0x15c939);
           const el=f["default"].createElement, album=this.props.localAlbum || this.state.album, id=String((this.props.route.params||{}).id||'');
           if(!album || String(album.id)!==id){
             const error=this.state.error;
             return el(r(d[24]).PageStatus,{message:error && (this.props.route.params||{}).historyChapter?error+'，本机观看记录已保留':error,actions:[['重试',this.initData]]});
+          }
+          const dark = "1" === g.darkMode;
+          const sceneBg = dark ? M.colors.backgroundDark : "#ececec";
+          const active = Math.min(2, Math.max(0, this.state.activeTab || 0));
+          const tabDefs = [{
+            "key": "intro",
+            "title": (0, C.lang)("漫畫介紹"),
+            "render": () => el(p.ScrollView, {
+              style: { flex: 1, backgroundColor: sceneBg },
+              contentContainerStyle: { flexGrow: 1, paddingBottom: 20 },
+              nestedScrollEnabled: true,
+              keyboardShouldPersistTaps: "handled"
+            }, this.renderIntro())
+          }, {
+            "key": "list",
+            "title": (0, C.lang)("目錄"),
+            "render": () => el(p.ScrollView, {
+              style: { flex: 1, backgroundColor: sceneBg },
+              contentContainerStyle: { paddingBottom: 24 },
+              nestedScrollEnabled: true,
+              keyboardShouldPersistTaps: "handled"
+            }, this.renderList())
+          }, {
+            "key": "comments",
+            "title": (0, C.lang)("評論"),
+            "render": () => this.props.localAlbum
+              ? el(p.View, { style: { flex: 1, backgroundColor: sceneBg } }, this.renderComment())
+              : el(p.ScrollView, {
+                  style: { flex: 1, backgroundColor: sceneBg },
+                  contentContainerStyle: { flexGrow: 1, paddingBottom: 20 },
+                  nestedScrollEnabled: true,
+                  keyboardShouldPersistTaps: "handled",
+                  scrollEventThrottle: 200,
+                  onScroll: ev => {
+                    if (!ev || !ev.nativeEvent) return;
+                    const ne = ev.nativeEvent;
+                    if (ne.layoutMeasurement && ne.contentOffset && ne.contentSize && ne.layoutMeasurement.height + ne.contentOffset.y >= ne.contentSize.height - 80) {
+                      const now = Date.now();
+                      if (!this._lastCommentEnd || now - this._lastCommentEnd > 400) {
+                        this._lastCommentEnd = now;
+                        this.setState({ commentOnEnd: !this.state.commentOnEnd });
+                      }
+                    }
+                  }
+                }, this.renderComment())
+          }];
+          let body;
+          if (this.state.busy) {
+            body = f["default"].createElement(v["default"], null);
+          } else if (_m.detailSplit) {
+            const leftW = Math.min(380, Math.round(_m.width * 0.36));
+            body = el(p.View, { style: { flex: 1, flexDirection: "row", backgroundColor: sceneBg } },
+              el(p.View, { style: { width: leftW, borderRightWidth: 1, borderRightColor: dark ? "#2e2e2e" : "#ddd" } },
+                this.renderForeground(true)),
+              el(p.View, { style: { flex: 1, backgroundColor: sceneBg } },
+                el(SwipeTabs, {
+                  ref: this.tabsRef,
+                  tabs: tabDefs,
+                  activeIndex: active,
+                  onChangeTab: idx => this.setState({ activeTab: idx }),
+                  dark: dark,
+                  tabBarBg: dark ? M.colors.primaryDark : M.colors.primary
+                })));
+          } else {
+            body = el(p.View, { style: { flex: 1, backgroundColor: sceneBg } },
+              el(p.View, { style: { height: Math.min(280, Math.max(220, Math.floor(0.28 * _m.height))) } },
+                this.renderForeground(false)),
+              el(p.View, { style: { flex: 1, backgroundColor: sceneBg } },
+                el(SwipeTabs, {
+                  ref: this.tabsRef,
+                  tabs: tabDefs,
+                  activeIndex: active,
+                  onChangeTab: idx => this.setState({ activeTab: idx }),
+                  dark: dark,
+                  tabBarBg: dark ? M.colors.primaryDark : M.colors.primary
+                })));
           }
           return f["default"].createElement(p.SafeAreaView, {
             "style": j.AndroidSafeArea
@@ -434,66 +526,13 @@ __d(function (g, r, i, a, m, e, d) {
             "handleModal": this.handleModal,
             "refreshData": this.initData
           }), f["default"].createElement(p.View, {
-            "style": [j.flex, "1" === g.darkMode ? j.darkBackground : {}]
+            "style": [j.flex, dark ? j.darkBackground : {}]
           }, f["default"].createElement(p.StatusBar, {
-            "backgroundColor": this.state.positionY >= _0x47c960 ? "rgba(35, 35, 35, 1)" : "rgba(35, 35, 35, 0)",
+            "backgroundColor": "rgba(35, 35, 35, 1)",
             "translucent": true,
             "barStyle": "light-content",
             "hidden": false
-          }), this.state.busy ? f["default"].createElement(v["default"], null) : f["default"].createElement(h["default"], {
-            "onRef": function (_0xd4cd85) {
-              _0x2844ca.parallax = _0xd4cd85;
-            },
-            "scrollRef": function (_0x29171a) {
-              _0x2844ca.parallax = _0x29171a;
-            },
-            "nativeScroll":false,
-            "foreground": this.renderForeground(),
-            "header": this.renderHeader(),
-            "parallaxHeight": 0.45 * _["default"].window.height,
-            "headerHeight": 0,
-            "headerSize": function () {},
-            "onEndReached": function () {
-              return _0x2844ca.setState({
-                "commentOnEnd": !_0x419ee8
-              });
-            },
-            "bounces": false,
-            "snapToEdge": false,
-            "disableScroll": false,
-            "scrollEvent": p.Animated.event([{
-              "nativeEvent": {
-                "contentOffset": {
-                  "y": _0x40e170
-                }
-              }
-            }], {
-              "useNativeDriver": false
-            }),
-            "tabs": [{
-              "title": (0, C.lang)("漫畫介紹"),
-              "content": this.renderIntro()
-            }, {
-              "title": (0, C.lang)("目錄"),
-              "content": this.renderList()
-            }, {
-              "title": (0, C.lang)("評論"),
-              "content": this.renderComment()
-            }],
-            "contentContainerStyles": "1" === g.darkMode ? {
-              "backgroundColor": M.colors.primaryDark
-            } : {},
-            "tabTextContainerStyle": j.tabTextContainerStyle,
-            "tabTextContainerActiveStyle": j.tabTextContainerActiveStyle,
-            "tabTextStyle": "1" === g.darkMode ? j.darkTabText : j.lightTabText,
-            "tabsContainerBackgroundColor": "1" === g.darkMode ? M.colors.primaryDark : M.colors.primary,
-            "tabsWrapperStyle": j.tabWrapperStyle,
-            "tabTextActiveStyle": "1" === g.darkMode ? {
-              "color": M.colors.textPrimaryDark
-            } : {
-              "color": "black"
-            }
-          })));
+          }), body));
         }
       }]), _0x1e35e6;
     }(f.Component),
@@ -506,7 +545,7 @@ __d(function (g, r, i, a, m, e, d) {
     }, {
       "detail": y.detail
     })(B);
-  e["default"] = I;
+  e["default"] = _layout.withLayout(I, false);
   var j = p.StyleSheet.create({
     "AndroidSafeArea": {
       "flex": 1,
@@ -561,4 +600,4 @@ __d(function (g, r, i, a, m, e, d) {
       "paddingVertical": 8
     }
   });
-}, 2101, [1, 440, 155, 156, 157, 159, 162, 55, 2, 1872, 410, 650, 2102, 805, 2103, 2181, 1653, 2106, 718, 1629, 651, 729, 825, 2107, 2180]);
+}, 2101, [1, 440, 155, 156, 157, 159, 162, 55, 2, 1872, 410, 650, 2102, 805, 2103, 2181, 1653, 2106, 718, 1629, 651, 729, 825, 2107, 2180, 2186, 2187]);

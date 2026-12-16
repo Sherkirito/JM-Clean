@@ -28,7 +28,8 @@ __d(function (g, r, i, a, m, e, d) {
     L = t(r(d[23])),
     H = t(r(d[24])),
     I = t(r(d[25])),
-    V = t(r(d[26]));
+    V = t(r(d[26])),
+    layout = r(d[30]);
   function O(_0x60c6ee) {
     if ("function" != typeof WeakMap) return null;
     var _0xb6656c = new WeakMap(),
@@ -107,7 +108,7 @@ __d(function (g, r, i, a, m, e, d) {
         });
       function _0x409cb9(_0x300e28) {
         var _0x56f59c;
-        return (0, o.default)(this, _0x409cb9), (_0x56f59c = _0x1066f8.call(this, _0x300e28)).scroll = new f.Animated.Value(0), _0x56f59c.keyboardDidShowListener = {}, _0x56f59c.setModal = function (_0x206d26) {
+        return (0, o.default)(this, _0x409cb9), (_0x56f59c = _0x1066f8.call(this, _0x300e28)).scroll = new f.Animated.Value(0), _0x56f59c.headerHeight = 56, _0x56f59c.restoreTimer = 0, _0x56f59c.keyboardDidShowListener = {}, _0x56f59c.setModal = function (_0x206d26) {
           _0x56f59c.setState({
             isVisible: _0x206d26
           });
@@ -116,6 +117,10 @@ __d(function (g, r, i, a, m, e, d) {
             return _0x3205b2.key === _0x56f59c.state.sort;
           })[0].title;
           return u.default.createElement(f.View, {
+            onLayout: function (ev) {
+              var hh = ev && ev.nativeEvent && ev.nativeEvent.layout && ev.nativeEvent.layout.height;
+              if (hh > 0) _0x56f59c.headerHeight = Math.round(hh);
+            },
             style: [{
               margin: 10
             }]
@@ -198,8 +203,10 @@ __d(function (g, r, i, a, m, e, d) {
             _0x12d0cc = _0x56f59c.runSearch,
             _0xcd3bd3 = _0x2895ee.randomRecommend,
             _0x4f8e78 = _0x2895ee.route;
-          _0xcd3bd3(C.API_COMBIC_RANDOM_RECOMMEND, {}, !0);
           var _0x34ebf7 = _0x4f8e78.params && _0x4f8e78.params.searchText;
+          if (!_0x34ebf7 && (!Array.isArray(_0x2895ee.randomRecommendList) || !_0x2895ee.randomRecommendList.length)) {
+            _0xcd3bd3(C.API_COMBIC_RANDOM_RECOMMEND, {}, !0);
+          }
           _0x56f59c.setState({
             text: null != _0x34ebf7 ? _0x34ebf7 : "",
             sort: ""
@@ -225,24 +232,26 @@ __d(function (g, r, i, a, m, e, d) {
           view.resetPosition();
           view.runSearch(C.API_COMBIC_SEARCH,{search_query:query,page:1,o:view.state.sort},false,false,true);
         }, _0x56f59c.renderBook = function (entry) {
-          const view=_0x56f59c,book=entry.item;
+          const view=_0x56f59c,book=entry.item,_m=view.props.layout||layout.read();
           return u.default.createElement(k.default,{
             item:book,categoryStyle:T.comicVerticalListStyle.listCategory,
-            containerStyle:T.comicVerticalListStyle.listCardContainer,isPushStack:true,
+            containerStyle:{width:_m.cardWidth,padding:3},isPushStack:true,
             beforeOpen:view.holdPosition
           });
         }, _0x56f59c.onClear = function () {
           _0x56f59c.setState({
             text: ""
-          }), _0x56f59c.props.navigation.setParams({
-            searchText: ""
           });
         }, _0x56f59c.searchSubmit = function () {
-          const view=_0x56f59c, query=view.state.text.trim(), params=view.props.route.params||{};
+          const view=_0x56f59c, query=view.state.text.trim(), params=view.props.route.params||{}, prevQuery=String(params.searchText||'');
           f.Keyboard.dismiss();
-          if(String(params.searchText||'')===query){
+          if(prevQuery===query){
             view.resetPosition();
             view.runSearch(C.API_COMBIC_SEARCH,{search_query:query,page:1,o:view.state.sort},true);
+          }else if(prevQuery && query){
+            view.holdPosition();
+            view.setState({text:prevQuery});
+            view.props.navigation.push('Search',{searchText:query});
           }else view.props.navigation.setParams({searchText:query});
         }, _0x56f59c.onPressTag = function (_0x5524fa) {
           _0x56f59c.setState({
@@ -308,20 +317,32 @@ __d(function (g, r, i, a, m, e, d) {
         }, _0x56f59c.restorePosition=function(){
           const view=_0x56f59c;
           if(view.frame!=null)cancelAnimationFrame(view.frame);
-          view.frame=requestAnimationFrame(()=>{
-            view.frame=null;
+          clearTimeout(view.restoreTimer);view.restoreTimer=0;
+          const apply=()=>{
             if(view.live && view.heldOffset>0 && view.FlatListRef && view.props.navigation.isFocused())
               view.FlatListRef.scrollToOffset({offset:view.heldOffset,animated:false});
+          };
+          view.frame=requestAnimationFrame(()=>{
+            view.frame=null;
+            apply();
           });
+          if(view.heldOffset>0){
+            view.restoreTimer=setTimeout(()=>{
+              view.restoreTimer=0;
+              apply();
+            },90);
+            if(view.restoreTimer && view.restoreTimer.unref)view.restoreTimer.unref();
+          }
         }, _0x56f59c.resetPosition=function(){
           const view=_0x56f59c;
+          clearTimeout(view.restoreTimer);view.restoreTimer=0;
           view.offset=0;view.heldOffset=null;
           if(view.FlatListRef)view.FlatListRef.scrollToOffset({offset:0,animated:false});
           view.scroll.setValue(0);
         }, _0x56f59c.trackScroll=function(event){
           const view=_0x56f59c,y=Math.max(0,event.nativeEvent.contentOffset.y);
           if(!view.props.navigation.isFocused())return;
-          if(view.heldOffset!=null && Math.abs(view.heldOffset-y)>2)return;
+          if(view.heldOffset!=null && Math.abs(view.heldOffset-y)>12)return;
           view.heldOffset=null;view.offset=y;view.scroll.setValue(y);
         }, _0x56f59c.setListRef=function(list){
           _0x56f59c.FlatListRef=list;
@@ -340,6 +361,13 @@ __d(function (g, r, i, a, m, e, d) {
       return (0, n.default)(_0x409cb9, [{
         key: "componentDidUpdate",
         value: function (_0x366e4c, _0x5e21cd) {
+          const prevM=_0x366e4c.layout, curM=this.props.layout;
+          if(prevM && curM && prevM.cols!==curM.cols && this.offset>0){
+            const topRow=Math.floor(Math.max(0,this.offset-this.headerHeight)/Math.max(1,prevM.rowHeight));
+            const topItem=topRow*prevM.cols;
+            this.heldOffset=this.headerHeight+Math.floor(topItem/curM.cols)*curM.rowHeight;
+            this.restorePosition();
+          }
           if ((_0x366e4c.route.params && _0x366e4c.route.params.searchText || "") !== (this.props.route.params && this.props.route.params.searchText || "")) {
             this.resetPosition();
             var _0xcd19e4 = this.props,
@@ -370,6 +398,7 @@ __d(function (g, r, i, a, m, e, d) {
       }, {
         key:"componentWillUnmount",
         value:function(){this.live=false;this.offBlur();this.offFocus();this.session.dispose();
+          clearTimeout(this.restoreTimer);this.restoreTimer=0;
           if(this.frame!=null)cancelAnimationFrame(this.frame);
           if(this.hotRequest && this.hotRequest.abort)this.hotRequest.abort();}
       }, {
@@ -475,7 +504,11 @@ __d(function (g, r, i, a, m, e, d) {
             style: [{
               backgroundColor: "white",
               justifyContent: "center",
-              padding: 20
+              padding: 20,
+              width: "92%",
+              maxWidth: 520,
+              alignSelf: "center",
+              borderRadius: 8
             }, "1" === g.darkMode ? {
               backgroundColor: y.colors.backgroundDark
             } : {}]
@@ -505,8 +538,8 @@ __d(function (g, r, i, a, m, e, d) {
             }
           }, u.default.createElement(f.Image, {
             style: {
-              width: .6 * I.default.window.width,
-              height: .6 * I.default.window.width / 756 * 766,
+              width: Math.min(260, .6 * I.default.window.width),
+              height: Math.min(260, .6 * I.default.window.width) / 756 * 766,
               marginLeft: "auto",
               marginRight: "auto"
             },
@@ -559,9 +592,10 @@ __d(function (g, r, i, a, m, e, d) {
               return _0x5d93c8.setModal(!1);
             },
             color: "" + y.colors.secondary
-          })))), _0x1c175a.content.length>0 && u.default.createElement(f.FlatList, {
+          })))), _0x1c175a.content.length>0 && (()=>{const _m=this.props.layout||layout.read(); return u.default.createElement(f.FlatList, {
+            key:'srch-'+_m.cols,extraData:_m.cols,
             style:{flex:1,backgroundColor:g.darkMode==="1"?y.colors.backgroundDark:"white"},
-            data:_0x1c175a.content,numColumns:3,columnWrapperStyle:{padding:6},
+            data:_0x1c175a.content,numColumns:_m.cols,columnWrapperStyle:{paddingHorizontal:6},
             keyExtractor:book=>String(book.id),renderItem:this.renderBook,ref:this.setListRef,
             ListHeaderComponent:this._renderHeader(_0x23e04f),
             ListFooterComponent:_0xe84eed.isLoadMore?u.default.createElement(f.ActivityIndicator,{color:y.colors.secondary}):
@@ -571,9 +605,11 @@ __d(function (g, r, i, a, m, e, d) {
               },_0xe84eed.failed?'加载失败，点此重试':'加载更多'):null,
             onEndReached:()=>this.loadNext(false),onEndReachedThreshold:0.4,
             refreshing:!!_0xe84eed.isRefreshing,onRefresh:this._onRefresh,onScroll:this.trackScroll,
-            onScrollBeginDrag:()=>{this.heldOffset=null;},scrollEventThrottle:16,
+            onScrollBeginDrag:()=>{clearTimeout(this.restoreTimer);this.restoreTimer=0;this.heldOffset=null;},scrollEventThrottle:16,
+            removeClippedSubviews:false,
+            onLayout:this.restorePosition,
             onContentSizeChange:this.restorePosition
-          }), _0xe84eed.isLoading && !_0x1c175a.content.length ? u.default.createElement(E.default, null) : 0 === _0x1c175a.content.length && u.default.createElement(f.ScrollView, {
+          });})(), _0xe84eed.isLoading && !_0x1c175a.content.length ? u.default.createElement(E.default, null) : 0 === _0x1c175a.content.length && u.default.createElement(f.ScrollView, {
             style: [{
               paddingBottom: 50
             }, "1" === g.darkMode ? {
@@ -590,7 +626,17 @@ __d(function (g, r, i, a, m, e, d) {
             style: q.noData,
             onPress:_0xe84eed.failed?this._onRefresh:undefined
           }, _0xe84eed.failed?"加载失败，点此重试":(0, P.lang)("Ohoh...目前查無資料唷"))), u.default.createElement(f.View, {
-            style: [q.section, "1" === g.darkMode ? {
+            style: {
+              flexDirection: (this.props.layout || layout.read()).width >= 720 ? "row" : "column",
+              width: "100%",
+              maxWidth: 960,
+              alignSelf: "center",
+              alignItems: "flex-start"
+            }
+          }, u.default.createElement(f.View, {
+            style: [q.section, (this.props.layout || layout.read()).width >= 720 ? {
+              flex: 1
+            } : null, "1" === g.darkMode ? {
               backgroundColor: y.colors.backgroundDark
             } : {}]
           }, u.default.createElement(f.Text, {
@@ -612,7 +658,9 @@ __d(function (g, r, i, a, m, e, d) {
               } : {}]
             }, "#", _0x564be1));
           }))), _0x2bef06 && _0x2bef06.length > 0 && u.default.createElement(f.View, {
-            style: [q.section, "1" === g.darkMode ? {
+            style: [q.section, (this.props.layout || layout.read()).width >= 720 ? {
+              flex: 1
+            } : null, "1" === g.darkMode ? {
               backgroundColor: y.colors.backgroundDark
             } : {}]
           }, u.default.createElement(f.Text, {
@@ -661,7 +709,7 @@ __d(function (g, r, i, a, m, e, d) {
             style: {
               color: y.colors.secondary
             }
-          }, (0, P.lang)("清除搜尋紀錄")))), this.props.isRandomRecommendLoading ? u.default.createElement(f.View, {
+          }, (0, P.lang)("清除搜尋紀錄"))))), this.props.isRandomRecommendLoading ? u.default.createElement(f.View, {
             style: {
               justifyContent: "center",
               flexDirection: "row"
@@ -686,15 +734,14 @@ __d(function (g, r, i, a, m, e, d) {
               backgroundColor: y.colors.backgroundDark
             } : {}]
           }, _0x453137.map(function (_0x157b32, _0xec6508) {
+            var _0xrm = _0x5d93c8.props.layout || layout.read();
             return u.default.createElement(k.default, {
               key: _0xec6508,
               item: _0x157b32,
-              imageStyle: {
-                height: 145
-              },
-              contentContainerStyle: {
-                flexDirection: "column",
-                padding: 0
+              categoryStyle: T.comicVerticalListStyle.listCategory,
+              containerStyle: {
+                width: _0xrm.cardWidth,
+                padding: 3
               }
             });
           })), u.default.createElement(f.TouchableOpacity, {
@@ -733,7 +780,7 @@ __d(function (g, r, i, a, m, e, d) {
     }, {
       randomRecommend: w.randomRecommend
     })(j);
-  e.default = W;
+  e.default = layout.withLayout(W, false);
   var q = f.StyleSheet.create({
     AndroidSafeArea: {
       flex: 1,
@@ -764,7 +811,7 @@ __d(function (g, r, i, a, m, e, d) {
     randomBlock: {
       flexDirection: "row",
       flexWrap: "wrap",
-      padding: 7,
+      padding: 6,
       backgroundColor: "white"
     },
     noData: {
@@ -822,5 +869,5 @@ __d(function (g, r, i, a, m, e, d) {
       paddingRight: 10
     }
   });
-}, 2108, [1, 155, 156, 157, 159, 162, 55, 2, 810, 729, 1920, 1424, 825, 410, 2109, 650, 730, 805, 1620, 667, 1599, 1629, 651, 826, 827, 718, 648, 2110, 807, 2180]);
+}, 2108, [1, 155, 156, 157, 159, 162, 55, 2, 810, 729, 1920, 1424, 825, 410, 2109, 650, 730, 805, 1620, 667, 1599, 1629, 651, 826, 827, 718, 648, 2110, 807, 2180, 2186]);
 

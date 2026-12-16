@@ -10,6 +10,8 @@ function installLayout(options) {
   let cache = validCache(options.cache) ? options.cache : {keep: 6, ahead: 2};
   let singles = new Set(cleanList(options.singles));
   let defaults = cleanList(options.defaultSingles);
+  let customPairs = cleanCustomPairs(options.customPairs);
+  let customSet = new Set();
   const wide = new Set();
   const chapters = {prev: options.prev || null, next: options.next || null};
   let reduceMotion = !!options.reduceMotion, chromeShown = false;
@@ -19,19 +21,41 @@ function installLayout(options) {
   let anchor = clampPage(options.initial);
   let mounted = false, suspended = false, booted = false;
   let root = null, stage = null, track = null, scroller = null, column = null;
-  let inset = 0, insetCss = '', insetTimer = 0, insetFit = 1, insetFitTimer = 0, fitQueue = [], fitFrame = 0, held = [], flushFrame = 0, fading = 0, fadeJobs = [];
+  let inset = 0, insetR = 0, insetCss = '', insetTimer = 0, insetFit = 1, insetFitTimer = 0, fitQueue = [], fitFrame = 0, held = [], flushFrame = 0, fading = 0, fadeJobs = [], resizeFrame = 0;
   let stripGoal = 0, stripSpring = null;
   let aid = 0, scrambleId = Infinity, speed = '';
   const pages = [], rendered = new Map(), recent = [];
   let tallRatio = 0, active = 0, ticketSeq = 0, zipWake = 0;
-  let lastStart = -1, lastEnd = -1, shownKey = '';
+  let lastStart = -1, lastEnd = -1, lastSig = '', shownKey = '';
   const zoom = {s: 1, tx: 0, ty: 0, el: null};
-  let heights = [], tops = [], headHeight = 0, stripFrame = 0, stripAnim = 0;
+  let heights = [], tops = [], headHeight = 0, headEl = null, tailEl = null, stripColW = 0, stripFrame = 0, stripAnim = 0;
   let autoMs = 0, autoRequest = 0, autoTimer = 0, autoWatch = 0;
 
   function cleanList(list) {
     return Array.isArray(list) ? list.filter(n => Number.isInteger(n) && n >= 0 && n < count) : [];
   }
+  function cleanCustomPairs(list) {
+    if (!Array.isArray(list)) return [];
+    const valid = [], seen = new Set();
+    for (let k = list.length - 1; k >= 0; k--) {
+      const pair = list[k];
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const a = pair[0], b = pair[1];
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || a >= count || b < 0 || b >= count || a === b) continue;
+      if (seen.has(a) || seen.has(b)) continue;
+      seen.add(a); seen.add(b);
+      valid.unshift([a, b]);
+    }
+    return valid;
+  }
+  function rebuildCustomSet() {
+    customSet = new Set();
+    for (let k = 0; k < customPairs.length; k++) {
+      customSet.add(customPairs[k][0]);
+      customSet.add(customPairs[k][1]);
+    }
+  }
+  function unitPages(u) { return u && u.pages ? u.pages : []; }
   function validCache(c) {
     return !!c && Number.isInteger(c.keep) && c.keep >= 0 && c.keep <= 100 && Number.isInteger(c.ahead) && c.ahead >= 0 && c.ahead <= 20;
   }
@@ -132,7 +156,7 @@ function installLayout(options) {
     '@keyframes jm2spin{to{transform:rotate(360deg)}}',
     '.jm2-fail{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:20px;border:1px solid var(--jm2-line);color:var(--jm2-ink);font-size:14px;white-space:nowrap}',
     '#jm2-scroll{position:absolute;left:0;top:0;width:100%;height:100%;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;overflow-anchor:none}',
-    '#jm2-column{position:relative;width:100%}',
+    '#jm2-column{position:relative;width:100%;margin-left:auto;margin-right:auto}',
     '#jm2-column>.jm2-page{width:100%}',
     '.jm2-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}',
     '.jm2-unit>.jm2-card{width:100%;height:100%}',
@@ -262,8 +286,8 @@ function installLayout(options) {
   // 当前这一组在放大或设置面板预览时另有缩放，其他页按原尺寸。
   function factorOf(rec) {
     if (kind() === 'strip' || unit < 0 || unit >= units.length) return 1;
-    const u = units[unit];
-    if (rec.i < u[0] || rec.i > u[1]) return 1;
+    const ps = unitPages(units[unit]);
+    if (ps.indexOf(rec.i) < 0) return 1;
     return (zoom.s > 1.01 ? zoom.s : 1) * insetFit;
   }
   function sizeFor(rec, f) {
@@ -302,8 +326,8 @@ function installLayout(options) {
     fitFrame = requestAnimationFrame(() => {
       fitFrame = 0;
       if (holding()) { if (held.indexOf(pumpFits) < 0) held.push(pumpFits); return; }
-      const t0 = now(), u = unit >= 0 && unit < units.length ? units[unit] : [-1, -2];
-      const near = r => r.i >= u[0] && r.i <= u[1] ? 1 : 0;
+      const t0 = now(), ps = unit >= 0 && unit < units.length ? unitPages(units[unit]) : [];
+      const near = r => ps.indexOf(r.i) >= 0 ? 1 : 0;
       fitQueue.sort((a, b) => near(b) - near(a));
       do fitNow(fitQueue.shift()); while (fitQueue.length && now() - t0 < 6);
       pumpFits();
@@ -322,7 +346,8 @@ function installLayout(options) {
   function shown(rec) { return rec.fitF !== 1 ? rec.alt || rec.surface : rec.view || rec.surface; }
   function fitCurrent() {
     if (kind() === 'strip' || unit < 0 || unit >= units.length) return;
-    for (let p = units[unit][0]; p <= units[unit][1]; p++) fit(pages[p]);
+    const ps = unitPages(units[unit]);
+    for (let j = 0; j < ps.length; j++) fit(pages[ps[j]]);
   }
   function ratio(p) { const r = pages[p]; return r.w && r.h ? r.h / r.w : tallRatio || 1.42; }
   function start(rec) {
@@ -450,32 +475,44 @@ function installLayout(options) {
   }
 
   // ---- 预加载窗口：当前画面优先，其次向后预加载，最近看过的保留 ----
-  function visibleRange() {
+  function visiblePages() {
     if (kind() === 'strip') {
-      if (!scroller) return [anchor, anchor];
-      const top = scroller.scrollTop, bottom = top + H;
-      let first = locate(top + 1), last = first;
-      while (last + 1 < count && tops[last + 1] < bottom) last++;
-      return [first, last];
+      if (!scroller) return [anchor];
+      const r = stripRange(), list = [];
+      for (let i = r[0]; i <= r[1]; i++) list.push(i);
+      return list.length ? list : [0];
     }
     const k = Math.max(0, Math.min(units.length - 1, unit));
-    return units.length ? [units[k][0], units[k][1]] : [0, 0];
+    return units.length ? unitPages(units[k]).slice() : [0];
   }
-  function isCurrent(i) { const r = visibleRange(); return i >= r[0] && i <= r[1]; }
+  function visibleRange() {
+    const ps = visiblePages();
+    return [ps[0], ps[ps.length - 1]];
+  }
+  function isCurrent(i) { return visiblePages().indexOf(i) >= 0; }
   function wanted() {
     const order = [], seen = new Set();
     const add = i => { if (i >= 0 && i < count && !seen.has(i)) { seen.add(i); order.push(i); } };
-    const r = visibleRange();
-    for (let i = r[0]; i <= r[1]; i++) add(i);
+    const ps = visiblePages();
+    for (let j = 0; j < ps.length; j++) add(ps[j]);
     if (kind() !== 'strip') {
-      const next = unitOf[r[1] + 1];
-      if (next != null) for (let i = units[next][0]; i <= units[next][1]; i++) add(i);
-    }
-    for (let i = r[1] + 1; i <= r[1] + cache.ahead; i++) add(i);
-    if (kind() === 'strip') add(r[0] - 1);
-    else {
-      const prev = unitOf[r[0] - 1];
-      if (prev != null && cache.keep > 0) for (let i = units[prev][0]; i <= units[prev][1]; i++) add(i);
+      const k = Math.max(0, Math.min(units.length - 1, unit));
+      if (k + 1 < units.length) {
+        const nextPs = unitPages(units[k + 1]);
+        for (let j = 0; j < nextPs.length; j++) add(nextPs[j]);
+      }
+      for (let u = k + 1, added = 0; u < units.length && added < cache.ahead; u++) {
+        const ups = unitPages(units[u]);
+        for (let j = 0; j < ups.length && added < cache.ahead; j++) { add(ups[j]); added++; }
+      }
+      if (k - 1 >= 0 && cache.keep > 0) {
+        const prevPs = unitPages(units[k - 1]);
+        for (let j = 0; j < prevPs.length; j++) add(prevPs[j]);
+      }
+    } else {
+      const r = [ps[0], ps[ps.length - 1]];
+      for (let i = r[1] + 1; i <= r[1] + cache.ahead; i++) add(i);
+      add(r[0] - 1);
     }
     for (let i = recent.length - 1, kept = 0; i >= 0 && kept < cache.keep; i--, kept++) add(recent[i]);
     return order;
@@ -494,9 +531,9 @@ function installLayout(options) {
       }
     });
   }
-  function remember(range) {
-    for (let i = range[0]; i <= range[1]; i++) {
-      const at = recent.indexOf(i);
+  function remember(list) {
+    for (let j = 0; j < list.length; j++) {
+      const i = list[j], at = recent.indexOf(i);
       if (at >= 0) recent.splice(at, 1);
       recent.push(i);
     }
@@ -507,37 +544,62 @@ function installLayout(options) {
   function report() {
     if (!mounted) return;
     if (kind() === 'strip') { stripReport(); return; }
-    const r = visibleRange(), start = r[0], end = r[1];
+    const k = Math.max(0, Math.min(units.length - 1, unit));
+    const u = units.length ? units[k] : {pages: [0], custom: false};
+    const ps = u.pages, start = ps[0], end = ps[ps.length - 1], isCustom = !!u.custom;
+    const sig = ps.join(',') + (isCustom ? ':c' : '');
     if ((pos < 0 || pos > units.length - 1) && Math.round(pos) === pos) return;
-    if (start !== lastStart || end !== lastEnd) {
-      lastStart = start; lastEnd = end; anchor = start;
+    if (sig !== lastSig) {
+      lastSig = sig; lastStart = start; lastEnd = end; anchor = start;
       const near = [];
-      for (let i = Math.max(0, start - 1); i <= Math.min(count - 1, end + 1); i++) if (wide.has(i)) near.push(i);
-      send('jm2Page', {page: start, end: end, wide: near, shift: shiftState(start)});
+      for (let j = 0; j < ps.length; j++) if (wide.has(ps[j])) near.push(ps[j]);
+      if (start > 0 && wide.has(start - 1) && near.indexOf(start - 1) < 0) near.push(start - 1);
+      if (end + 1 < count && wide.has(end + 1) && near.indexOf(end + 1) < 0) near.push(end + 1);
+      send('jm2Page', {page: start, end: end, pages: ps, custom: isCustom, wide: near, shift: shiftState(start)});
     }
     const shown = currentShown();
-    const key = mode + ':' + r[0] + '-' + r[1];
+    const key = mode + ':' + sig;
     if (shown && shownKey !== key) {
-      shownKey = key; remember(r);
-      send('jm2Shown', {page: start, end: end});
+      shownKey = key; remember(ps);
+      send('jm2Shown', {page: start, end: end, pages: ps, custom: isCustom});
       autoArm();
     }
   }
   function currentShown() {
     if (kind() !== 'strip' && Math.round(pos) !== pos) return false;
-    const r = visibleRange();
-    for (let i = r[0]; i <= r[1]; i++) if (pages[i].state !== 'ready') return false;
+    const ps = visiblePages();
+    for (let j = 0; j < ps.length; j++) if (pages[ps[j]].state !== 'ready') return false;
     return true;
   }
 
   // ---- 分组（双页合页） ----
   function buildUnits() {
     units = []; unitOf = new Array(count);
-    const solo = p => singles.has(p) || wide.has(p);
+    rebuildCustomSet();
+    const byAnchor = new Map(), skip = new Set();
+    for (let k = 0; k < customPairs.length; k++) {
+      const p = customPairs[k], first = Math.min(p[0], p[1]), second = Math.max(p[0], p[1]);
+      byAnchor.set(first, p);
+      skip.add(second);
+    }
+    const solo = p => singles.has(p) || wide.has(p) || customSet.has(p);
     let i = 0;
     while (i < count) {
-      if (kind() !== 'spread' || i === count - 1 || solo(i) || solo(i + 1)) { unitOf[i] = units.length; units.push([i, i]); i++; }
-      else { unitOf[i] = unitOf[i + 1] = units.length; units.push([i, i + 1]); i += 2; }
+      if (kind() !== 'spread') {
+        unitOf[i] = units.length; units.push({pages: [i], custom: false}); i++; continue;
+      }
+      if (skip.has(i)) { i++; continue; }
+      if (byAnchor.has(i)) {
+        const pair = byAnchor.get(i), idx = units.length;
+        unitOf[pair[0]] = unitOf[pair[1]] = idx;
+        units.push({pages: [pair[0], pair[1]], custom: true});
+        i++; continue;
+      }
+      if (i === count - 1 || solo(i) || solo(i + 1)) {
+        unitOf[i] = units.length; units.push({pages: [i], custom: false}); i++;
+      } else {
+        unitOf[i] = unitOf[i + 1] = units.length; units.push({pages: [i, i + 1], custom: false}); i += 2;
+      }
     }
   }
   // 试算新的分组，看指定页所在的那一组会不会变；算完恢复原分组，画面还没换之前保持一致。
@@ -546,25 +608,27 @@ function installLayout(options) {
     try { buildUnits(); return fn(); } finally { units = saved[0]; unitOf = saved[1]; }
   }
   function wouldChange(page) {
-    const before = units[unitOf[page]].join('-');
-    return trial(() => units[unitOf[page]].join('-') !== before);
+    const before = unitPages(units[unitOf[page]]).join('-');
+    return trial(() => unitPages(units[unitOf[page]]).join('-') !== before);
   }
   // 配对只有两种相位：一段的第一页和第二页配（1-2、3-4），或者第一页单独、之后错开一位（1、2-3、4-5）。
-  // 横版跨页图把整话分成几段，各段的相位分开计算。
+  // 横版跨页图与手动合页把整话分成几段，各段的相位分开计算。
+  function blocked(p) { return wide.has(p) || customSet.has(p); }
   function runOf(p) {
-    if (wide.has(p)) return null;
+    if (blocked(p)) return null;
     let a = p, b = p;
-    while (a > 0 && !wide.has(a - 1)) a--;
-    while (b + 1 < count && !wide.has(b + 1)) b++;
+    while (a > 0 && !blocked(a - 1)) a--;
+    while (b + 1 < count && !blocked(b + 1)) b++;
     return [a, b];
   }
   function phaseAt(p, run) {
-    const u = units[unitOf[p]], r = run[0];
+    const ps = unitPages(units[unitOf[p]]), r = run[0];
     const s = p === r ? r : r + 1 + 2 * Math.floor((p - r - 1) / 2), e = s === r ? r : Math.min(run[1], s + 1);
-    return u[0] === s && u[1] === e ? 1 : 0;
+    return ps[0] === s && ps[ps.length - 1] === e ? 1 : 0;
   }
   function shiftState(p) {
     if (kind() !== 'spread') return null;
+    if (customSet.has(p)) return {can: false, on: false, wide: false, custom: true};
     const run = runOf(p);
     if (!run || run[0] === run[1]) return {can: false, on: false, wide: wide.has(p)};
     return {can: true, on: phaseAt(p, run) !== (defaults.indexOf(run[0]) >= 0 ? 1 : 0), wide: false};
@@ -581,12 +645,16 @@ function installLayout(options) {
       const next = 1 - phaseAt(p, run);
       for (let i = run[0]; i <= run[1]; i++) singles.delete(i);
       if (next === 1) singles.add(run[0]);
+    } else if (action === 'custom') {
+      customPairs = cleanCustomPairs(list);
     } else return;
     const sorted = Array.from(singles).sort((a, b) => a - b);
     fadeSwap(() => {
       anchor = p;
       rebuild(p);
-      send('jm2Pairs', {singles: sorted, page: lastStart, end: lastEnd, shift: shiftState(lastStart)});
+      const u = units[Math.max(0, Math.min(units.length - 1, unit))];
+      const ps = unitPages(u);
+      send('jm2Pairs', {singles: sorted, customPairs: customPairs, page: lastStart, end: lastEnd, pages: ps, custom: !!(u && u.custom), shift: shiftState(lastStart)});
     });
   }
   function rebuild(page) {
@@ -596,7 +664,7 @@ function installLayout(options) {
     clearRendered();
     const k = unitOf[clampPage(page)];
     unit = goal = k; setPos(k); renderWindow(k);
-    lastStart = -1;
+    lastStart = -1; lastEnd = -1; lastSig = '';
     report(); pump(); applyInset();
   }
   // 换排版、改合页时整体淡出再淡入，不让画面硬切。
@@ -638,13 +706,17 @@ function installLayout(options) {
   }
   function unitElement(k) {
     const el = document.createElement('div');
-    el.className = 'jm2-unit' + (rtl() ? ' jm2-rtl' : '');
-    if (k < 0 || k >= units.length) el.appendChild(cardElement(k < 0 ? -1 : 1));
-    else {
+    if (k < 0 || k >= units.length) {
+      el.className = 'jm2-unit' + (rtl() ? ' jm2-rtl' : '');
+      el.appendChild(cardElement(k < 0 ? -1 : 1));
+    } else {
+      const u = units[k], ps = unitPages(u);
+      // 手动合页按用户指定的 [左页, 右页] 顺序固定排布，不做 RTL 反转。
+      el.className = 'jm2-unit' + (rtl() && !u.custom ? ' jm2-rtl' : '');
       const wrap = document.createElement('div');
       wrap.className = 'jm2-zoom';
-      for (let p = units[k][0]; p <= units[k][1]; p++) {
-        const box = document.createElement('div');
+      for (let j = 0; j < ps.length; j++) {
+        const p = ps[j], box = document.createElement('div');
         box.className = 'jm2-page'; box.setAttribute('data-page', p);
         wrap.appendChild(box); pages[p].box = box; place(pages[p]);
       }
@@ -656,15 +728,15 @@ function installLayout(options) {
   function sizeUnit(k) {
     const el = rendered.get(k);
     if (!el || k < 0 || k >= units.length) return;
-    const u = units[k], boxes = el.querySelectorAll('.jm2-page');
-    const ra = 1 / ratio(u[0]), rb = u[1] > u[0] ? 1 / ratio(u[1]) : 0;
+    const ps = unitPages(units[k]), boxes = el.querySelectorAll('.jm2-page');
+    const ra = 1 / ratio(ps[0]), rb = ps.length > 1 ? 1 / ratio(ps[1]) : 0;
     const h = Math.min(H, W / (ra + rb));
-    const wa = Math.round(ra * h), wb = u[1] > u[0] ? Math.min(Math.round(rb * h), Math.floor(W) - wa) : 0;
+    const wa = Math.round(ra * h), wb = ps.length > 1 ? Math.min(Math.round(rb * h), Math.floor(W) - wa) : 0;
     boxes[0].style.width = wa + 'px'; boxes[0].style.height = Math.round(h) + 'px';
     if (boxes[1]) { boxes[1].style.width = wb + 'px'; boxes[1].style.height = Math.round(h) + 'px'; }
-    const a = pages[u[0]];
+    const a = pages[ps[0]];
     a.cssW = wa; a.cssH = Math.round(h); fit(a);
-    if (u[1] > u[0]) { const b = pages[u[1]]; b.cssW = wb; b.cssH = Math.round(h); fit(b); }
+    if (ps.length > 1) { const b = pages[ps[1]]; b.cssW = wb; b.cssH = Math.round(h); fit(b); }
     if (k === unit) applyInset();
   }
   // 当前组前后各两组常驻；只在画面停稳时增删，动画途中不动 DOM。
@@ -672,7 +744,10 @@ function installLayout(options) {
     const lo = Math.max(minPos(), center - 2), hi = Math.min(maxPos(), center + 2);
     rendered.forEach((el, k) => {
       if (k < lo || k > hi) {
-        if (k >= 0 && k < units.length) for (let p = units[k][0]; p <= units[k][1]; p++) if (pages[p].box && el.contains(pages[p].box)) pages[p].box = null;
+        if (k >= 0 && k < units.length) {
+          const ps = unitPages(units[k]);
+          for (let j = 0; j < ps.length; j++) if (pages[ps[j]].box && el.contains(pages[ps[j]].box)) pages[ps[j]].box = null;
+        }
         el.remove(); rendered.delete(k);
       }
     });
@@ -752,36 +827,65 @@ function installLayout(options) {
   }
 
   // ---- 设置面板打开时，把当前画面缩放到面板上方的空间里，边调边看 ----
+  function unitWidth() {
+    if (unit < 0 || unit >= units.length) return 0;
+    const ps = unitPages(units[unit]), ra = 1 / ratio(ps[0]), rb = ps.length > 1 ? 1 / ratio(ps[1]) : 0;
+    const h = Math.min(H, W / (ra + rb));
+    return Math.min(W, Math.round((ra + rb) * h));
+  }
   function unitHeight() {
     if (unit < 0 || unit >= units.length) return 0;
-    const u = units[unit], ra = 1 / ratio(u[0]), rb = u[1] > u[0] ? 1 / ratio(u[1]) : 0;
+    const ps = unitPages(units[unit]), ra = 1 / ratio(ps[0]), rb = ps.length > 1 ? 1 / ratio(ps[1]) : 0;
     return Math.min(H, W / (ra + rb));
   }
-  function applyInset() {
+  let requestedBottom = 0, requestedRight = 0;
+  function updateInsets() {
+    // 原生布局回调可能比 WebView 的 resize 先到，按当前视口重新限幅。
+    inset = Math.min(H * 0.85, requestedBottom);
+    insetR = Math.min(W * 0.75, requestedRight);
+  }
+  function applyInset(instant) {
     if (!stage || !root) return;
-    const on = inset > 0 && kind() !== 'strip';
+    if (kind() === 'strip') {
+      root.classList.remove('jm2-inset');
+      if (insetCss) { insetCss = ''; stage.style.transform = ''; }
+      clearTimeout(insetFitTimer); insetFitTimer = 0; insetFit = 1;
+      syncStripColumn();
+      return;
+    }
+    const on = inset > 0 || insetR > 0;
     let css = '', s = 1;
     if (on) {
-      const room = Math.max(120, H - inset - 16), h = unitHeight();
-      s = h > room ? room / h : 1;
-      css = 'translate3d(0,' + (-inset / 2).toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+      const roomH = Math.max(1, H - inset - 16), h = unitHeight();
+      if (insetR > 0) {
+        const roomW = Math.max(240, W - insetR - 24), w = unitWidth() || W;
+        s = Math.min(1, roomW / Math.max(1, w), roomH / Math.max(1, h));
+        css = 'translate3d(' + (-insetR / 2).toFixed(1) + 'px,' + (-inset / 2).toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+      } else {
+        s = h > roomH ? roomH / h : 1;
+        css = 'translate3d(0,' + (-inset / 2).toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+      }
     }
     clearTimeout(insetTimer); insetTimer = 0;
     if (on) root.classList.add('jm2-inset');
-    else if (root.classList.contains('jm2-inset')) insetTimer = setTimeout(() => { insetTimer = 0; root.classList.remove('jm2-inset'); }, reduceMotion ? 0 : 300);
+    else if (root.classList.contains('jm2-inset')) insetTimer = setTimeout(() => { insetTimer = 0; root.classList.remove('jm2-inset'); }, reduceMotion || instant ? 0 : 300);
     if (css === insetCss) return;
     insetCss = css;
-    stage.style.transition = reduceMotion ? 'none' : 'transform 260ms cubic-bezier(.2,.8,.2,1)';
+    stage.style.transition = reduceMotion || instant ? 'none' : 'transform 260ms cubic-bezier(.2,.8,.2,1)';
     stage.style.transform = css;
     // 缩小预览停稳后，当前这组按缩小后的尺寸重采样；收起时立刻换回原尺寸那份。
     clearTimeout(insetFitTimer); insetFitTimer = 0;
-    if (s < 0.99) insetFitTimer = setTimeout(() => { insetFitTimer = 0; insetFit = s; fitCurrent(); }, reduceMotion ? 0 : 300);
+    if (s < 0.99) insetFitTimer = setTimeout(() => { insetFitTimer = 0; insetFit = s; fitCurrent(); }, reduceMotion || instant ? 0 : 300);
     else if (insetFit !== 1) { insetFit = 1; fitCurrent(); }
   }
-  function setInset(px) {
-    const next = Math.max(0, Math.min(H * 0.85, Math.round(Number(px) || 0)));
-    if (next === inset) return;
-    inset = next; applyInset();
+  function setInset(px, rightPx) {
+    const nextB = Math.max(0, Math.round(Number(px) || 0));
+    const nextR = Math.max(0, Math.round(Number(rightPx) || 0));
+    if (nextB === requestedBottom && nextR === requestedRight) return;
+    requestedBottom = nextB; requestedRight = nextR;
+    updateInsets();
+    if (inset || insetR) resetZoom();
+    applyInset();
   }
   function applyZoom() {
     if (!zoom.el) return;
@@ -805,13 +909,61 @@ function installLayout(options) {
   }
 
   // ---- 条漫模式 ----
-  function stripHeight(p) { return Math.max(40, Math.round(W * ratio(p))); }
+  function stripWidth() {
+    let col = W;
+    if (W > 760) col = Math.min(Math.max(680, Math.round(W * 0.72)), 920);
+    if (insetR > 0) col = Math.min(col, Math.max(320, W - insetR));
+    return Math.max(240, col);
+  }
+  function styleStripColumn(sw) {
+    if (!column) return;
+    column.style.width = sw + 'px';
+    if (insetR > 0) {
+      column.style.marginLeft = Math.max(0, Math.floor((W - insetR - sw) / 2)) + 'px';
+      column.style.marginRight = '0px';
+    } else {
+      column.style.marginLeft = 'auto';
+      column.style.marginRight = 'auto';
+    }
+  }
+  // 重排时记录视口上沿在长图中的比例，章节过渡区也按其自身高度折算。
+  function stripPosition() {
+    const y = scroller.scrollTop, p = locate(y);
+    if (y < headHeight) return {head: y / headHeight};
+    const offset = y - tops[p];
+    if (offset > heights[p]) return {tail: (offset - heights[p]) / H};
+    return {page: p, fraction: offset / heights[p]};
+  }
+  function syncStripColumn(position) {
+    if (!column || !scroller || kind() !== 'strip') return;
+    const sw = stripWidth(), mark = position || stripPosition();
+    styleStripColumn(sw);
+    if (!position && sw === stripColW) return;
+    cancelStripAnim();
+    stripColW = sw;
+    headHeight = headEl ? Math.round(H * 0.5) : 0;
+    if (headEl) headEl.style.height = headHeight + 'px';
+    if (tailEl) tailEl.style.height = Math.round(H * 0.6) + 'px';
+    for (let p = 0; p < count; p++) {
+      heights[p] = stripHeight(p); pages[p].box.style.height = heights[p] + 'px';
+      pages[p].cssW = sw; pages[p].cssH = heights[p]; fit(pages[p]);
+    }
+    computeTops();
+    const last = count - 1;
+    scroller.scrollTop = mark.head != null ? mark.head * headHeight
+      : mark.tail != null ? tops[last] + heights[last] + mark.tail * H
+      : tops[mark.page] + mark.fraction * heights[mark.page];
+    onStripScroll();
+  }
+  function stripHeight(p) { return Math.max(40, Math.round(stripWidth() * ratio(p))); }
   function buildStrip() {
     scroller = document.createElement('div'); scroller.id = 'jm2-scroll';
     column = document.createElement('div'); column.id = 'jm2-column';
-    headHeight = 0;
+    const sw = stripColW = stripWidth();
+    styleStripColumn(sw);
+    headHeight = 0; headEl = null; tailEl = null;
     if (chapters.prev) {
-      const head = cardElement(-1);
+      const head = headEl = cardElement(-1);
       head.style.height = Math.round(H * 0.5) + 'px';
       headHeight = Math.round(H * 0.5);
       column.appendChild(head);
@@ -822,9 +974,9 @@ function installLayout(options) {
       box.className = 'jm2-page'; box.setAttribute('data-page', p);
       heights[p] = stripHeight(p); box.style.height = heights[p] + 'px';
       column.appendChild(box); pages[p].box = box; place(pages[p]);
-      pages[p].cssW = W; pages[p].cssH = heights[p]; fit(pages[p]);
+      pages[p].cssW = sw; pages[p].cssH = heights[p]; fit(pages[p]);
     }
-    const tail = cardElement(1);
+    const tail = tailEl = cardElement(1);
     tail.style.height = Math.round(H * 0.6) + 'px';
     column.appendChild(tail);
     computeTops();
@@ -870,18 +1022,20 @@ function installLayout(options) {
     for (let i = r[0]; i <= r[1]; i++) if (pages[i].state !== 'ready') return;
     const key = 'strip:' + r[0] + '-' + r[1];
     if (shownKey !== key) {
-      shownKey = key; remember(r);
+      const stripPs = [];
+      for (let i = r[0]; i <= r[1]; i++) stripPs.push(i);
+      shownKey = key; remember(stripPs);
       send('jm2Shown', {page: readingPage(), end: readingPage()});
       autoArm();
     }
   }
   function resizeStrip(p) {
     if (!scroller || !pages[p].box) return;
-    const next = stripHeight(p), old = heights[p];
+    const next = stripHeight(p), old = heights[p], sw = stripWidth();
     if (Math.abs(next - old) < 1) return;
     const top = scroller.scrollTop, edge = tops[p];
     heights[p] = next; pages[p].box.style.height = next + 'px';
-    pages[p].cssW = W; pages[p].cssH = next; fit(pages[p]);
+    pages[p].cssW = sw; pages[p].cssH = next; fit(pages[p]);
     computeTops();
     // 视口上方的页面高度变化时补偿滚动位置，正在读的画面不跳。
     if (edge + old <= top + 1) scroller.scrollTop = top + next - old;
@@ -922,11 +1076,11 @@ function installLayout(options) {
   function layout(page) {
     cancelAnim(); cancelStripAnim(); resetZoom();
     clearRendered();
-    if (scroller) { scroller.remove(); scroller = null; column = null; }
+    if (scroller) { scroller.remove(); scroller = null; column = null; headEl = null; tailEl = null; stripColW = 0; }
     if (track) { track.remove(); track = null; }
     pages.forEach(r => { r.box = null; });
     buildUnits();
-    lastStart = -1; lastEnd = -1; shownKey = ''; gesture = null;
+    lastStart = -1; lastEnd = -1; lastSig = ''; shownKey = ''; gesture = null;
     root.classList.toggle('jm2-strip', kind() === 'strip');
     root.classList.toggle('jm2-paged', kind() !== 'strip');
     if (kind() === 'strip') {
@@ -940,28 +1094,37 @@ function installLayout(options) {
       jumpPaged(page);
     }
   }
-  function setMode(next, request) {
+  let modeChange = 0;
+  function setMode(next, request, instant) {
     if (MODES.indexOf(next) < 0 || !mounted) { send('jm2Mode', {ok: false, mode: mode, request: request}); return; }
     stopAuto('mode');
-    fadeSwap(() => {
+    const change = ++modeChange;
+    const apply = () => {
+      // 旋转的即时切换优先于仍在淡出队列里的旧请求。
+      if (change !== modeChange) return;
       const page = kind() === 'strip' ? readingPage() : visibleRange()[0];
       mode = next;
       layout(page);
+      if (instant) applyInset(true);
       send('jm2Mode', {ok: true, mode: mode, request: request, page: lastStart});
+    };
+    if (instant) apply();
+    else fadeSwap(apply);
+  }
+  function scheduleResize() {
+    if (resizeFrame) cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      onResize();
     });
   }
   function onResize() {
     const w = window.innerWidth, h = window.innerHeight;
     if (!mounted || !w || !h || (w === W && h === H)) return;
-    const page = kind() === 'strip' ? readingPage() : visibleRange()[0];
-    W = w; H = h;
-    if (kind() === 'strip') {
-      for (let p = 0; p < count; p++) {
-        heights[p] = stripHeight(p); pages[p].box.style.height = heights[p] + 'px';
-        pages[p].cssW = W; pages[p].cssH = heights[p]; fit(pages[p]);
-      }
-      computeTops(); jumpStrip(page);
-    } else { clearRendered(); jumpPaged(page); }
+    const strip = kind() === 'strip', mark = strip ? stripPosition() : visibleRange()[0];
+    W = w; H = h; updateInsets();
+    if (strip) syncStripColumn(mark);
+    else { clearRendered(); jumpPaged(mark); applyInset(true); }
   }
 
   // ---- 手势：轻点分区、跟手拖动、惯性吸附、双指缩放 ----
@@ -1173,6 +1336,9 @@ function installLayout(options) {
         if (Array.isArray(list)) defaults = cleanList(list);
         singles = new Set(defaults);
         send('jm2Pairs', {singles: Array.from(singles).sort((a, b) => a - b), page: lastStart, end: lastEnd});
+      } else if (action === 'custom') {
+        customPairs = cleanCustomPairs(list);
+        send('jm2Pairs', {customPairs: customPairs, page: lastStart, end: lastEnd});
       }
     },
     setAuto: setAuto,
@@ -1209,7 +1375,8 @@ function installLayout(options) {
     root.addEventListener('pointercancel', onUp);
     root.addEventListener('contextmenu', e => e.preventDefault());
     root.addEventListener('dragstart', e => e.preventDefault());
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopAuto('hidden'); });
     window.addEventListener('pagehide', suspend);
     window.addEventListener('pageshow', resume);

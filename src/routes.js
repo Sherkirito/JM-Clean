@@ -207,6 +207,7 @@ __d(function (g, r, i, a, m, e, d) {
             }
           }, null, null, [[11, 39]], Promise);
         }, _0x5cb6a7.errorHandler = function (_0x5a6ad8, _0x493bb3) {
+          console.log('JM_FATAL:', String(_0x5a6ad8 && (_0x5a6ad8.stack || _0x5a6ad8.message || _0x5a6ad8)));
           if(!_0x493bb3 || _0x5cb6a7.fatalAlert)return;
           _0x5cb6a7.fatalAlert=true;
           S.Alert.alert('页面运行异常','请重新打开 JM洁净版。',[
@@ -287,7 +288,7 @@ __d(function (g, r, i, a, m, e, d) {
               headerShown: !1,
               animationEnabled: !1
             };
-          return p.default.createElement(p.default.Fragment, null, p.default.createElement(h.NavigationContainer, {
+          return p.default.createElement(r(d[52]).WindowRoot, null, p.default.createElement(h.NavigationContainer, {
             theme:g.darkMode==='1'?h.DarkTheme:h.DefaultTheme,ref: Q.navigationRef,
             onReady: function () {
               return _0x3e1f5c.routeNameRef.current = Q.navigationRef.current.getCurrentRoute().name;
@@ -416,4 +417,4 @@ __d(function (g, r, i, a, m, e, d) {
       setting: _.setting
     })(me);
   e.default = Se;
-}, 439, [1, 440, 58, 155, 156, 157, 159, 162, 55, 2, 441, 565, 647, 734, 2047, 2049, 2182, 2051, 2052, 2053, 2054, 2101, 1871, 2108, 1661, 2111, 2112, 2113, 2114, 2125, 2126, 2135, 825, 2146, 1640, 650, 607, 2147, 1628, 2153, 2154, 648, 2156, 410, 649, 651, 679, 683, 2158, 2170, 2180, 2185]);
+}, 439, [1, 440, 58, 155, 156, 157, 159, 162, 55, 2, 441, 565, 647, 734, 2047, 2049, 2182, 2051, 2052, 2053, 2054, 2101, 1871, 2108, 1661, 2111, 2112, 2113, 2114, 2125, 2126, 2135, 825, 2146, 1640, 650, 607, 2147, 1628, 2153, 2154, 648, 2156, 410, 649, 651, 679, 683, 2158, 2170, 2180, 2185, 2186]);

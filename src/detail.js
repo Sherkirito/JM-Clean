@@ -4,7 +4,7 @@ __d(function(g, r, i, a, m, e, d) {
         value: !0
     }), e.default = void 0;
     var o = t(r(d[1])), l = t(r(d[2])), n = t(r(d[3])), s = t(r(d[4])), c = t(r(d[5])), u = L(r(d[6])), f = r(d[7]), h = r(d[8]), y = t(r(d[9])), w = t(r(d[10])), p = L(r(d[11])), k = r(d[12]), E = L(r(d[13])), T = t(r(d[14])), v = r(d[15]), b = t(r(d[16])), x = r(d[17]), M = t(r(d[18])), R = t(r(d[19])), _ = r(d[20]), D = (t(r(d[21])), 
-    t(r(d[22]))), V = r(d[23]), I = (r(d[24]), t(r(d[25])));
+    t(r(d[22]))), V = r(d[23]), I = (r(d[24]), t(r(d[25]))), layout = r(d[27]);
     function C(_0x2f0349) {
         if ("function" != typeof WeakMap) return null;
         var _0x213a5c = new WeakMap, _0x5e356e = new WeakMap;
@@ -319,7 +319,11 @@ __d(function(g, r, i, a, m, e, d) {
                 }, 0 === _0x659f54 ? u.default.createElement(f.View, {
                     style: {
                         paddingTop: 15,
-                        backgroundColor: "white"
+                        backgroundColor: "white",
+                        width: "92%",
+                        maxWidth: 500,
+                        alignSelf: "center",
+                        borderRadius: 8
                     }
                 }, u.default.createElement(f.View, {
                     style: {
@@ -351,12 +355,17 @@ __d(function(g, r, i, a, m, e, d) {
                     scrollEnabled: !0
                 }, u.default.createElement(R.default, {
                     data: _0x5170c3,
+                    paneWidth: layout.read().availWidth >= 600 ? 460 : void 0,
                     setModalState: this.setModalState
                 }))) : null, 1 === _0x659f54 ? u.default.createElement(f.View, {
                     style: [ {
                         backgroundColor: "white",
                         justifyContent: "center",
-                        padding: 20
+                        padding: 20,
+                        width: "92%",
+                        maxWidth: 480,
+                        alignSelf: "center",
+                        borderRadius: 8
                     }, "1" === g.darkMode ? {
                         backgroundColor: _.colors.backgroundDark
                     } : {} ]
@@ -386,8 +395,8 @@ __d(function(g, r, i, a, m, e, d) {
                     }
                 }, u.default.createElement(f.Image, {
                     style: {
-                        width: .6 * M.default.window.width,
-                        height: .6 * M.default.window.width / 1064 * 880,
+                        width: Math.min(280, .6 * M.default.window.width),
+                        height: Math.min(280, .6 * M.default.window.width) / 1064 * 880,
                         marginLeft: "auto",
                         marginRight: "auto"
                     },
@@ -611,4 +620,4 @@ __d(function(g, r, i, a, m, e, d) {
             }
         } ]), _0x2a4535;
     }(u.default.Component);
-}, 2103, [ 1, 155, 156, 157, 159, 162, 55, 2, 1425, 1422, 810, 825, 410, 650, 2060, 651, 827, 809, 718, 2104, 729, 852, 648, 1920, 655, 1639, 2105 ]);
+}, 2103, [ 1, 155, 156, 157, 159, 162, 55, 2, 1425, 1422, 810, 825, 410, 650, 2060, 651, 827, 809, 718, 2104, 729, 852, 648, 1920, 655, 1639, 2105, 2186 ]);

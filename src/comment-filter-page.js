@@ -72,10 +72,10 @@ __d(function(global,require,_i,_a,module,exports,deps){
     return el(RN.SafeAreaView,{style:{flex:1,backgroundColor:colors.main,paddingTop:RN.StatusBar.currentHeight||0}},
       el(RN.StatusBar,{translucent:true,barStyle:'light-content',backgroundColor:colors.main}),
       el(RN.View,{style:[line,{paddingHorizontal:4,minHeight:45}]},el(require(deps[7]).Controls,{}),txt(lang('屏蔽管理'),18,'white',{fontWeight:'bold',paddingLeft:6,flex:1}),action('备份与恢复',require(deps[6]).show,{color:'white'})),
-      el(RN.View,{style:{flex:1,backgroundColor:bg}},el(RN.View,{style:[line,divider]},['预置规则','自定义','建议','黑名单'].map((t,i)=>action(t,()=>changeTab(i),{key:t,tab:true,active:i===section,flex:1}))),
+      el(RN.View,{style:{flex:1,backgroundColor:bg}},el(RN.View,{style:{flex:1,width:'100%',maxWidth:760,alignSelf:'center'}},el(RN.View,{style:[line,divider]},['预置规则','自定义','建议','黑名单'].map((t,i)=>action(t,()=>changeTab(i),{key:t,tab:true,active:i===section,flex:1}))),
         !!notice && txt(notice,14,ink,{paddingHorizontal:14,paddingVertical:8}),
         error? action('读取失败，点此重试',retry):!state?el(RN.ActivityIndicator,{color:accent,style:{margin:18}}):
-          section===3?blocked():el(RN.ScrollView,{key:section,ref:scroll,keyboardShouldPersistTaps:'handled',contentContainerStyle:{paddingBottom:24}},section===0?presets():section===1?custom():suggestions())));
+          section===3?blocked():el(RN.ScrollView,{key:section,ref:scroll,keyboardShouldPersistTaps:'handled',contentContainerStyle:{paddingBottom:24}},section===0?presets():section===1?custom():suggestions()))));
   }
   Object.defineProperty(exports,'__esModule',{value:true});exports.default=Manager;
 },2170,[55,2,2169,2171,729,651,2177,2180]);

@@ -1,10 +1,13 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   // 进度条：拖动时画面跟着跳到对应页，松手停在那里。从右往左阅读时整条反向。
   const React=require(deps[0]),RN=require(deps[1]),colors=require(deps[2]).colors,Icon=require(deps[3]).default,el=React.createElement;
-  function label(start,end){return start===end?String(start+1):(start+1)+'-'+(end+1);}
-  function Progress({count,start,end,rtl,prev,next,onChapter,onScrub,onTouch}){
+  function label(start,end,pages,custom){
+    if(custom && Array.isArray(pages) && pages.length===2)return (pages[0]+1)+'+'+(pages[1]+1);
+    return start===end?String(start+1):(start+1)+'-'+(end+1);
+  }
+  function Progress({count,start,end,pages,custom,rtl,prev,next,onChapter,onScrub,onTouch}){
     const [drag,setDrag]=React.useState(null),last=Math.max(1,count-1);
-    const shown=drag==null?label(start,end):String(drag+1);
+    const shown=drag==null?label(start,end,pages,custom):String(drag+1);
     const toPage=v=>Math.max(0,Math.min(count-1,Math.round(rtl?last-v:v)));
     function chapter(item,icon,name){
       return el(RN.TouchableOpacity,{disabled:!item,accessibilityRole:'button',accessibilityLabel:name,onPress:()=>onChapter(item),
@@ -14,7 +17,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const right=rtl?chapter(prev,'step-forward','上一话'):chapter(next,'step-forward','下一话');
     const ends=[el(RN.Text,{key:'a',style:{color:'white',fontSize:13,fontWeight:'bold',minWidth:44,textAlign:'center'}},shown),
       el(RN.Text,{key:'b',style:{color:'#a8a8ad',fontSize:13,minWidth:30,textAlign:'center'}},String(count))];
-    return el(RN.View,{style:{flexDirection:'row',alignItems:'center',paddingHorizontal:4,minHeight:48}},
+    return el(RN.View,{style:{flexDirection:'row',alignItems:'center',paddingHorizontal:8,minHeight:48}},
       left,rtl?ends[1]:ends[0],
       el(RN.View,{style:{flex:1}},el(RN.Slider,{accessibilityLabel:'阅读进度',disabled:count<2,minimumValue:0,maximumValue:last,step:1,
         value:rtl?last-start:start,

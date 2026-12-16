@@ -1,405 +1,130 @@
-__d(function(g, r, i, a, m, e, d) {
-    var t = r(d[0]);
-    Object.defineProperty(e, "__esModule", {
-        value: !0
-    }), e.default = void 0;
-    var o = t(r(d[1])), n = t(r(d[2])), l = t(r(d[3])), c = t(r(d[4])), s = t(r(d[5])), u = L(r(d[6])), f = r(d[7]), p = t(r(d[8])), h = t(r(d[9])), y = r(d[10]), v = L(r(d[11])), b = L(r(d[12])), k = r(d[13]), w = r(d[14]), x = t(r(d[15])), E = r(d[16]), T = t(r(d[17]));
-    function D(_0x59b192) {
-        if ("function" != typeof WeakMap) return null;
-        var _0x15c3d1 = new WeakMap, _0x29725d = new WeakMap;
-        return (D = function(_0x470cc4) {
-            return _0x470cc4 ? _0x29725d : _0x15c3d1;
-        })(_0x59b192);
-    }
-    function L(_0x1df992, _0xd3e8bf) {
-        for (var _0x339ecf = "4|3|5|2|1|6|0".split("|"), _0x7a5756 = 0; ;) {
-            switch (_0x339ecf[_0x7a5756++]) {
-              case "0":
-                return _0x10288b.default = _0x1df992, _0x2c089b && _0x2c089b.set(_0x1df992, _0x10288b), 
-                _0x10288b;
+__d(function(g,r,i,a,m,e,d){
+  const React=r(d[6]),RN=r(d[7]),Icon=r(d[8]).default,FastImage=r(d[9]).default||r(d[9]);
+  const colors=r(d[10]).colors,nav=r(d[11]),connect=r(d[13]).connect,actions=r(d[14]);
+  const layout=r(d[15]),lang=r(d[16]).lang,RenderHtml=r(d[17]).default||r(d[17]),Controls=r(d[18]);
+  const el=React.createElement;
 
-              case "1":
-                var _0x10288b = {}, _0x1a40ba = Object.defineProperty && Object.getOwnPropertyDescriptor;
-                continue;
-
-              case "2":
-                if (_0x2c089b && _0x2c089b.has(_0x1df992)) return _0x2c089b.get(_0x1df992);
-                continue;
-
-              case "3":
-                if (null === _0x1df992 || "object" != typeof _0x1df992 && "function" != typeof _0x1df992) return {
-                    default: _0x1df992
-                };
-                continue;
-
-              case "4":
-                if (!_0xd3e8bf && _0x1df992 && _0x1df992.__esModule) return _0x1df992;
-                continue;
-
-              case "5":
-                var _0x2c089b = D(_0xd3e8bf);
-                continue;
-
-              case "6":
-                for (var _0x2aa1f8 in _0x1df992) if ("default" !== _0x2aa1f8 && Object.prototype.hasOwnProperty.call(_0x1df992, _0x2aa1f8)) {
-                    var _0x49b228 = _0x1a40ba ? Object.getOwnPropertyDescriptor(_0x1df992, _0x2aa1f8) : null;
-                    _0x49b228 && (_0x49b228.get || _0x49b228.set) ? Object.defineProperty(_0x10288b, _0x2aa1f8, _0x49b228) : _0x10288b[_0x2aa1f8] = _0x1df992[_0x2aa1f8];
-                }
-                continue;
-            }
-            break;
-        }
-    }
-    var V = function(_0x4a80fa) {
-        (0, l.default)(_0x2a62e7, _0x4a80fa);
-        var _0x3a7d86, _0x2c550f, _0x2fd03e = (_0x3a7d86 = _0x2a62e7, _0x2c550f = function() {
-            if ("undefined" == typeof Reflect || !Reflect.construct) return !1;
-            if (Reflect.construct.sham) return !1;
-            if ("function" == typeof Proxy) return !0;
-            try {
-                return Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {})), 
-                !0;
-            } catch (_0x1d0729) {
-                return !1;
-            }
-        }(), function() {
-            var _0x1b8102, _0x8d638a = (0, s.default)(_0x3a7d86);
-            if (_0x2c550f) {
-                var _0x13de8e = (0, s.default)(this).constructor;
-                _0x1b8102 = Reflect.construct(_0x8d638a, arguments, _0x13de8e);
-            } else _0x1b8102 = _0x8d638a.apply(this, arguments);
-            return (0, c.default)(this, _0x1b8102);
+  class CommentCard extends React.Component{
+    constructor(props){
+      super(props);
+      const item=props.item||{};
+      this.state={
+        voteLoading:false,
+        isLiked:item.liked!=null&&item.liked,
+        likeCount:item.likes!=null?item.likes:0,
+        activeBadge:null,
+        spoiled:item.spoiler
+      };
+      this.votingComment=()=>{
+        const {vote,item:row}=this.props;
+        this.setState({voteLoading:true},()=>{
+          vote(r(d[12]).API_COMMENT_VOTE,{c_id:row.CID},true);
         });
-        function _0x2a62e7() {
-            for (var _0x2098da = "3|2|0|1|4".split("|"), _0x2f4a39 = 0; ;) {
-                switch (_0x2098da[_0x2f4a39++]) {
-                  case "0":
-                    (0, o.default)(this, _0x2a62e7);
-                    continue;
+      };
+    }
+    componentDidUpdate(prevProps){
+      if(prevProps.Forum.isVoteLoading===true && this.props.Forum.isVoteLoading===false && this.state.voteLoading===true){
+        const result=this.props.Forum.voteData||{},data=result.data||{};
+        const ok=Number(result.code)===200 && typeof result.data==='object' && result.data!==null;
+        const msg=ok?data.msg||'已点赞':result.errorMsg||'点赞失败，请重试';
+        const type=ok?'success':'danger';
+        const next={voteLoading:false,isLiked:ok||this.state.isLiked};
+        if(ok && String(data.status)==='1')next.likeCount=(parseInt(this.state.likeCount,10)||0)+1;
+        this.setState(next);
+        if(g.toastTop)g.toastTop.show(String(msg),{duration:3000,style:{padding:0,zIndex:9999},textStyle:{fontSize:16},type});
+      }
+    }
+    render(){
+      const {item,isReply,hideAvatar,avatarBasePath,Setting,inDetail,onToggleReply,replyActive}=this.props;
+      const dark=g.darkMode==='1';
+      const ink=dark?colors.textPrimaryDark:'#1f2937';
+      const muted=dark?'#9ca3af':'#6b7280';
+      const surface=dark?'#1c1c1e':'#ffffff';
+      const replySurface=dark?'#252528':'#f7f8fa';
+      const chipBg=dark?'rgba(255,160,0,0.14)':'#fff4e5';
+      const experience=item.expinfo||{};
+      const badges=Array.isArray(experience.badges)?experience.badges.filter(b=>b&&typeof b.content==='string').slice(0,5):[];
+      const selectedBadge=badges.find(b=>b.id===this.state.activeBadge);
+      const htmlStyles={
+        img:{height:'auto'},
+        p:{color:ink,marginTop:0,marginBottom:4,fontSize:14,lineHeight:21},
+        span:{color:ink,fontSize:14,lineHeight:21},
+        body:{backgroundColor:isReply?replySurface:surface,color:ink,fontSize:14,lineHeight:21}
+      };
+      const m=layout.read();
+      const htmlW=Math.min(720,(m.availWidth||m.width)-96);
+      const avatarSize=isReply?30:40;
 
-                  case "1":
-                    for (var _0x4cb258 = arguments.length, _0x128e17 = new Array(_0x4cb258), _0x33527e = 0; _0x33527e < _0x4cb258; _0x33527e++) _0x128e17[_0x33527e] = arguments[_0x33527e];
-                    continue;
+      return el(RN.View,{
+        style:[
+          {paddingHorizontal:isReply?10:14,paddingVertical:isReply?10:12,backgroundColor:isReply?replySurface:surface},
+          isReply && {borderTopWidth:RN.StyleSheet.hairlineWidth,borderTopColor:dark?'#35353a':'#e5e7eb'}
+        ]
+      },
+      el(RN.View,{style:{flexDirection:'row',alignItems:'flex-start'}},
+        !hideAvatar && el(RN.Image,{
+          source:{uri:avatarBasePath+item.photo},
+          style:{width:avatarSize,height:avatarSize,borderRadius:avatarSize/2,backgroundColor:dark?'#2c2c2e':'#e5e7eb',marginRight:10,marginTop:2}
+        }),
+        el(RN.View,{style:{flex:1,minWidth:0}},
+          el(RN.View,{style:{flexDirection:'row',alignItems:'center'}},
+            el(RN.View,{style:{flex:1,minWidth:0}},
+              el(RN.View,{style:{flexDirection:'row',alignItems:'center',flexWrap:'wrap'}},
+                el(RN.Text,{jmVerbatim:true,numberOfLines:1,style:{fontSize:13.5,color:colors.secondary,fontWeight:'700',flexShrink:1}},item.username),
+                experience.level!=null && el(RN.View,{style:{marginLeft:6,paddingHorizontal:6,paddingVertical:1,borderRadius:5,backgroundColor:dark?'#2c2c2e':'#f0f1f4'}},
+                  el(RN.Text,{style:{fontSize:10.5,fontWeight:'600',color:muted}},'Lv.'+String(experience.level))),
+                !!experience.level_name && el(RN.Text,{numberOfLines:1,style:{fontSize:11.5,color:muted,marginLeft:5,flexShrink:1}},String(experience.level_name))),
+              el(RN.View,{style:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',marginTop:3}},
+                !!item.addtime && el(RN.Text,{style:{fontSize:11.5,color:muted,marginRight:8}},item.addtime),
+                badges.map((badge,idx)=>Setting&&Setting.info&&Setting.info.img_host?el(RN.TouchableOpacity,{
+                  key:String(badge.id!=null?badge.id:idx),
+                  activeOpacity:0.7,
+                  onPress:()=>this.setState(s=>({activeBadge:s.activeBadge===badge.id?null:badge.id})),
+                  style:{marginRight:6}
+                },el(FastImage,{
+                  source:{uri:Setting.info.img_host+badge.content},
+                  style:{width:20,height:20}
+                })):null))),
+            el(Controls.Actions,{item})),
+          selectedBadge && !!selectedBadge.name && el(RN.TouchableOpacity,{
+            activeOpacity:0.8,
+            onPress:()=>this.setState({activeBadge:null}),
+            style:{alignSelf:'flex-start',marginTop:4,paddingHorizontal:8,paddingVertical:3,borderRadius:6,backgroundColor:dark?'#2c2c2e':'#f0f1f4'}
+          },el(RN.Text,{style:{fontSize:11.5,color:ink}},selectedBadge.name)),
+          el(RN.View,{style:{marginTop:8}},
+            String(this.state.spoiled)==='2'
+              ?el(RN.View,{style:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:10,borderRadius:8,backgroundColor:dark?'#262629':'#f5f5f7'}},
+                el(RN.Text,{style:{fontSize:13,color:muted}},lang('此篇評論有劇透')),
+                el(RN.TouchableOpacity,{accessibilityRole:'button',onPress:()=>this.setState({spoiled:'1'}),
+                  style:{paddingHorizontal:10,paddingVertical:5,borderRadius:6,backgroundColor:chipBg}},
+                  el(RN.Text,{style:{fontSize:12,color:colors.secondary,fontWeight:'600'}},lang('我還是想看'))))
+              :el(RenderHtml,{source:{html:'<span>'+String(item.content||'')+'</span>'},contentWidth:htmlW,tagsStyles:htmlStyles})),
+          el(RN.View,{style:{flexDirection:'row',alignItems:'center',marginTop:8,flexWrap:'wrap'}},
+            String(this.state.spoiled)!=='2' && el(RN.TouchableOpacity,{
+              accessibilityRole:'button',
+              onPress:this.votingComment,
+              disabled:this.state.voteLoading,
+              style:{flexDirection:'row',alignItems:'center',minHeight:30,paddingHorizontal:10,paddingVertical:4,borderRadius:15,backgroundColor:dark?'#27272a':'#f3f4f6',marginRight:8}
+            },
+            el(Icon,{name:'heart',size:13,solid:true,color:this.state.isLiked?'#ef4444':colors.secondary}),
+            el(RN.Text,{style:{color:this.state.isLiked?(dark?'#fca5a5':'#dc2626'):muted,fontSize:12,fontWeight:'600',marginLeft:5}},String(this.state.likeCount)),
+            this.state.voteLoading && el(RN.ActivityIndicator,{size:'small',color:colors.secondary,style:{marginLeft:5}})),
+            typeof onToggleReply==='function' && !isReply && el(RN.TouchableOpacity,{
+              accessibilityRole:'button',
+              onPress:onToggleReply,
+              style:{flexDirection:'row',alignItems:'center',minHeight:30,paddingHorizontal:10,paddingVertical:4,borderRadius:15,backgroundColor:replyActive?chipBg:(dark?'#27272a':'#f3f4f6'),marginRight:8}
+            },
+            el(Icon,{name:'reply',size:12,color:replyActive?colors.secondary:muted}),
+            el(RN.Text,{style:{fontSize:12,color:replyActive?colors.secondary:muted,fontWeight:'600',marginLeft:5}},replyActive?'收起':'回复')),
+            el(RN.View,{style:{flex:1}}),
+            !inDetail && !!item.name && !!item.AID && el(RN.TouchableOpacity,{
+              accessibilityRole:'button',
+              onPress:()=>nav.navigate('Detail',{id:item.AID}),
+              style:{maxWidth:'64%',paddingHorizontal:9,paddingVertical:4,borderRadius:10,backgroundColor:chipBg}
+            },el(RN.Text,{numberOfLines:1,style:{fontSize:11.5,color:colors.secondary,fontWeight:'600'}},item.name))))));
+    }
+  }
 
-                  case "2":
-                    var _0x1559bf, _0x4d0578, _0x2823c6;
-                    continue;
-
-                  case "3":
-                    continue;
-
-                  case "4":
-                    return (_0x2823c6 = _0x2fd03e.call.apply(_0x2fd03e, [ this ].concat(_0x128e17))).state = {
-                        voteLoading: !1,
-                        isLiked: null != (_0x1559bf = _0x2823c6.props.item.liked) && _0x1559bf,
-                        likeCount: null != (_0x4d0578 = _0x2823c6.props.item.likes) ? _0x4d0578 : 0,
-                        isVisible: !1,
-                        spoiled: _0x2823c6.props.item.spoiler
-                    }, _0x2823c6.votingComment = function() {
-                        var _0x58165b = _0x2823c6.props, _0x17875f = _0x58165b.vote, _0x14ce89 = _0x58165b.item;
-                        _0x2823c6.setState({
-                            voteLoading: !0
-                        }, function() {
-                            _0x17875f(b.API_COMMENT_VOTE, {
-                                c_id: _0x14ce89.CID
-                            }, !0);
-                        });
-                    }, _0x2823c6;
-                }
-                break;
-            }
-        }
-        return (0, n.default)(_0x2a62e7, [ {
-            key: "componentDidUpdate",
-            value: function(_0x45a356, _0x23950e) {
-                if (!0 === _0x45a356.Forum.isVoteLoading && !1 === this.props.Forum.isVoteLoading && !0 === this.state.voteLoading) {
-                    const result=this.props.Forum.voteData || {}, data=result.data || {};
-                    const ok=Number(result.code)===200 && typeof result.data==='object' && result.data!==null;
-                    var _0x93eb1d = ok ? data.msg || "已点赞" : result.errorMsg || "点赞失败，请重试", _0xc530de = ok ? "success" : "danger", _0x8304a6 = {
-                        duration: 3e3,
-                        style: {
-                            padding: 0,
-                            zIndex: 9999
-                        },
-                        textStyle: {
-                            fontSize: 16
-                        },
-                        type: _0xc530de
-                    }, _0x5064f6 = {
-                        voteLoading: !1,
-                        isLiked: ok || this.state.isLiked
-                    };
-                    if(ok && String(data.status)==="1")_0x5064f6.likeCount=(parseInt(this.state.likeCount,10)||0)+1;
-                    this.setState(_0x5064f6);
-                    if(g.toastTop)g.toastTop.show(String(_0x93eb1d), _0x8304a6);
-                }
-            }
-        }, {
-            key: "render",
-            value: function() {
-                var _0x3cb7ec = this, _0x3e7625 = this.props, _0x24190f = _0x3e7625.item, _0x24e0dd = _0x3e7625.isReply, _0x2c0506 = _0x3e7625.hideAvatar, _0x3fa479 = _0x3e7625.avatarBasePath, _0x1b54fc = _0x3e7625.Setting, _0x5329c9 = this.state, _0x28ef70 = _0x5329c9.isVisible, _0x3f61d2 = _0x5329c9.active, _0x2de5ec = "1" === g.darkMode ? y.colors.textPrimaryDark : "black", _0x551306 = {
-                    img: {
-                        height: "auto"
-                    },
-                    p: {
-                        color: "" + _0x2de5ec
-                    },
-                    span: {
-                        color: "" + _0x2de5ec
-                    },
-                    body: {
-                        backgroundColor: "" + ("1" === g.darkMode ? y.colors.backgroundDark : "white")
-                    }
-                };
-                const experience=_0x24190f.expinfo || {};
-                const badges=Array.isArray(experience.badges)?experience.badges.filter(badge=>badge && typeof badge.content==="string").slice(0,5):[];
-                return u.default.createElement(f.View, {
-                    style: [ R.container, "1" === g.darkMode ? {
-                        backgroundColor: y.colors.backgroundDark
-                    } : {} ]
-                }, u.default.createElement(f.View, {
-                    style: {
-                        flexDirection: "row"
-                    }
-                }, _0x2c0506 && !0 === _0x2c0506 ? u.default.createElement(u.default.Fragment, null) : u.default.createElement(f.View, {
-                    style: {
-                        marginRight: 10
-                    }
-                }, u.default.createElement(f.Image, {
-                    style: _0x24e0dd ? R.replyAvatar : R.avatar,
-                    source: {
-                        uri: _0x3fa479 + _0x24190f.photo
-                    }
-                }), u.default.createElement(f.Text, {
-                    style: R.blockHeaderLevel
-                }, experience.level==null?"":"Lv."+String(experience.level))), u.default.createElement(f.View, {
-                    style: R.block
-                }, u.default.createElement(f.View, {
-                    style: R.blockHeader
-                }, u.default.createElement(f.View, {
-                    style: R.blockHeaderInfo
-                }, u.default.createElement(f.View, {
-                    style: {
-                        flexDirection: "row",
-                        marginBottom: 5
-                    }
-                }, u.default.createElement(f.Text, {
-                    jmVerbatim: true, style: R.blockHeaderUsername
-                }, _0x24190f.username), u.default.createElement(f.Text, {
-                    style: R.blockHeaderTitle
-                }, experience.level_name?" · "+String(experience.level_name):"")), u.default.createElement(f.View, {
-                    style: {
-                        width: "100%",
-                        flexDirection: "row",
-                        marginBottom: 5,
-                        alignItems: "center"
-                    }
-                }, u.default.createElement(f.View, {
-                    style: {
-                        flexDirection: "row",
-                        marginRight: "auto"
-                    }
-                }, badges.map(function(_0x21776e, _0x45eb42) {
-                    return u.default.createElement(f.View, {
-                        key: _0x45eb42,
-                        style: {
-                            position: "relative"
-                        }
-                    }, u.default.createElement(f.TouchableWithoutFeedback, {
-                        onPress: function() {
-                            _0x3cb7ec.setState({
-                                isVisible: !0,
-                                active: _0x21776e.id
-                            });
-                        }
-                    }, u.default.createElement(h.default, {
-                        source: {
-                            uri: _0x1b54fc.info.img_host + _0x21776e.content
-                        },
-                        style: {
-                            width: 25,
-                            height: 25,
-                            alignSelf: "center",
-                            marginRight: 10
-                        }
-                    })), u.default.createElement(f.View, {
-                        style: {
-                            position: "absolute",
-                            left: 26,
-                            top: 26
-                        }
-                    }, _0x28ef70 && _0x3f61d2 === _0x21776e.id && u.default.createElement(f.Text, {
-                        style: {
-                            width: "100%",
-                            paddingHorizontal: 7,
-                            fontSize: 14,
-                            height: 25,
-                            color: "white",
-                            borderWidth: 1,
-                            borderColor: "black",
-                            borderRadius: 7,
-                            borderTopLeftRadius: 0,
-                            backgroundColor: "#232323",
-                            overflow: "hidden",
-                            fontWeight: "bold"
-                        }
-                    }, _0x21776e.name)));
-                })), u.default.createElement(f.Text, {
-                    style: {
-                        color: "#777",
-                        marginLeft: "auto",
-                        fontSize: 12,
-                        fontWeight: "bold"
-                    }
-                }, _0x24190f.addtime), u.default.createElement(r(d[18]).Actions, {
-                    item: _0x24190f
-                })))), "1" === this.state.spoiled && u.default.createElement(T.default, {
-                    source: {
-                        html: "<span>" + _0x24190f.content + "</span>"
-                    },
-                    contentWidth: x.default.window.width,
-                    tagsStyles: _0x551306
-                }), "2" === this.state.spoiled && u.default.createElement(f.Text, {
-                    style: [ R.blockContent, "1" === g.darkMode ? {
-                        color: y.colors.primary
-                    } : {} ]
-                }, (0, E.lang)("此篇評論有劇透")), u.default.createElement(f.View, {
-                    style: {
-                        flexDirection: "row",
-                        marginTop: 10
-                    }
-                }, "2" === this.state.spoiled && u.default.createElement(f.Text, {
-                    style: {
-                        zIndex: 0,
-                        color: y.colors.secondary
-                    },
-                    onPress: function() {
-                        _0x3cb7ec.setState({
-                            spoiled: "1"
-                        });
-                    }
-                }, (0, E.lang)("我還是想看")), "1" === this.state.spoiled && u.default.createElement(f.TouchableOpacity, {
-                    onPress: this.votingComment
-                }, u.default.createElement(f.View, {
-                    style: {
-                        flexDirection: "row",
-                        top: 4
-                    }
-                }, this.state.isLiked ? u.default.createElement(p.default, {
-                    name: "heart",
-                    solid: !0,
-                    color: "red"
-                }) : u.default.createElement(p.default, {
-                    name: "heart",
-                    solid: !0,
-                    color: y.colors.secondary
-                }), u.default.createElement(f.Text, {
-                    style: {
-                        color: this.state.voteLoading ? y.colors.primary : "#6d6d6d",
-                        paddingLeft: 5,
-                        position: "relative",
-                        top: -4,
-                        marginRight: "auto"
-                    }
-                }, this.state.likeCount), this.state.voteLoading && u.default.createElement(f.ActivityIndicator, {
-                    size: "small",
-                    color: y.colors.secondary
-                }))), "" !== _0x24190f.name && _0x24190f.name && u.default.createElement(f.TouchableOpacity, {
-                    style: {
-                        marginLeft: "auto",
-                        maxWidth: .5 * x.default.window.width
-                    },
-                    onPress: function() {
-                        return v.navigate("Detail", {
-                            id: _0x24190f.AID
-                        });
-                    }
-                }, u.default.createElement(f.Text, {
-                    style: R.comicTitle,
-                    numberOfLines: 1
-                }, _0x24190f.name))))));
-            }
-        } ]), _0x2a62e7;
-    }(u.Component), C = (0, k.connect)(function(_0x17044c) {
-        var _0xb8e351 = _0x17044c.Setting;
-        return {
-            Forum: _0x17044c.Forum,
-            Setting: _0xb8e351
-        };
-    }, {
-        vote: w.vote
-    })(V);
-    e.default = C;
-    var R = f.StyleSheet.create({
-        container: {
-            paddingTop: 10,
-            paddingBottom: 10,
-            paddingLeft: 15,
-            paddingRight: 5,
-            backgroundColor: "white"
-        },
-        comicTitle: {
-            fontSize: 12,
-            paddingRight: 10,
-            color: "#7F7F7F",
-            textAlign: "right"
-        },
-        replyAvatar: {
-            width: 30,
-            height: 30,
-            borderRadius: 30,
-            marginRight: 10,
-            marginTop: 10,
-            marginLeft: 30,
-            position: "relative",
-            top: -10
-        },
-        avatar: {
-            width: 50,
-            height: 50,
-            borderRadius: 50,
-            marginTop: 10,
-            position: "relative",
-            backgroundColor: "white",
-            top: -10
-        },
-        block: {
-            flex: 1,
-            flexDirection: "column"
-        },
-        blockHeader: {
-            flex: 1,
-            flexDirection: "row",
-            justifyContent: "space-between",
-            paddingRight: 10,
-            zIndex: 10
-        },
-        blockHeaderInfo: {
-            flexDirection: "column"
-        },
-        blockHeaderUsername: {
-            fontSize: 13,
-            color: y.colors.secondary,
-            fontWeight: "bold"
-        },
-        blockHeaderTitle: {
-            fontSize: 13,
-            color: "#777"
-        },
-        blockHeaderLevel: {
-            fontSize: 13,
-            textAlign: "center",
-            color: "#777"
-        },
-        blockHeaderDate: {
-            fontSize: 13,
-            color: "#7F7F7F"
-        },
-        blockContent: {
-            fontSize: 13,
-            color: "#000",
-            marginTop: 5,
-            zIndex: 0
-        }
-    });
-}, 1654, [ 1, 155, 156, 157, 159, 162, 55, 2, 810, 730, 729, 825, 650, 410, 1655, 718, 651, 852, 2171 ]);
+  Object.defineProperty(e,'__esModule',{value:true});
+  e.default=connect(s=>({Forum:s.Forum,Setting:s.Setting}),{vote:actions.vote})(CommentCard);
+},1654,[1,155,156,157,159,162,55,2,810,730,729,825,650,410,1655,2186,651,852,2171]);

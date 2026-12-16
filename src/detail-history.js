@@ -164,7 +164,67 @@ __d(function(g, r, i, a, m, e, d) {
                         w.navigate('Chapter',params);
                     }
                 },f.default.createElement(p.Text,{style:I.readButton},title));
-                return f.default.createElement(p.ImageBackground, {
+                return this.props.splitPane ? f.default.createElement(p.View, {
+                    style: {
+                        flex: 1,
+                        backgroundColor: "1" === g.darkMode ? "#181818" : "#232323",
+                        justifyContent: "space-between"
+                    }
+                }, f.default.createElement(p.View, {
+                    style: I.linearGradientTop
+                }, f.default.createElement(r(d[19]).Controls, {}), _0x4f7b15 && _0x4f7b15.info && _0x4f7b15.info.main_web_host && f.default.createElement(p.TouchableOpacity, {
+                    style: I.iconButton,
+                    onPress: function() {
+                        b.default.open({
+                            title: _0x37adca.name,
+                            url: "https://" + _0x4f7b15.info.main_web_host + "/album/" + _0x37adca.id
+                        });
+                    }
+                }, f.default.createElement(h.default, {
+                    name: "share-alt",
+                    size: 24,
+                    color: "white"
+                }))), f.default.createElement(p.ScrollView, {
+                    style: {
+                        flex: 1
+                    },
+                    contentContainerStyle: {
+                        paddingHorizontal: 16,
+                        paddingBottom: 14,
+                        alignItems: "center"
+                    }
+                }, _0x10989d ? f.default.createElement(p.Image, {
+                    source: {
+                        uri: _0x10989d
+                    },
+                    resizeMode: "cover",
+                    style: {
+                        width: "74%",
+                        maxWidth: 220,
+                        aspectRatio: .75,
+                        borderRadius: 8,
+                        marginBottom: 14,
+                        backgroundColor: "#333"
+                    }
+                }) : null, f.default.createElement(p.View, {
+                    style: {
+                        width: "100%"
+                    }
+                }, _0x37adca.is_aids && f.default.createElement(p.Text, {
+                    style: I.title,
+                    numberOfLines: 1
+                }, (0, v.lang)("[禁漫去碼]")), f.default.createElement(p.Text, {
+                    style: [ I.title, {
+                        fontSize: 16
+                    } ],
+                    numberOfLines: 3
+                }, _0x37adca.name), f.default.createElement(p.View, {
+                    style: I.authorContainer
+                }, f.default.createElement(p.Text, {
+                    style: I.author
+                }, _0x37adca.author)))), f.default.createElement(p.View, {
+                    style: I.readBar
+                }, readButton(pending ? "正在读取进度" : this.state.historyError ? "读取进度失败，点此重试" : latest ? "继续阅读" : available && !available.length ? "查看下载" : "开始阅读", !1), !!latest && readButton("从头开始", !0))) : f.default.createElement(p.ImageBackground, {
                     style: [ I.imageBackground, {
                         height: _0xd00240
                     } ],
@@ -260,7 +320,7 @@ __d(function(g, r, i, a, m, e, d) {
             borderRadius: 5
         },
         linearGradientTop: {
-            width: y.default.window.width,
+            width: "100%",
             padding: 10,
             flexDirection: "row",
             justifyContent: "space-between"

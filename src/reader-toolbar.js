@@ -19,15 +19,16 @@ __d(function(global,require,_i,_a,module,exports,deps){
         el(RN.Text,{numberOfLines:1,style:[styles.text,active&&{color:colors.secondary}]},label));
     }
     return el(RN.View,{style:{backgroundColor:'#161618',paddingTop:4}},
-      el(Progress,{count:props.count,start:props.start,end:props.end,rtl,prev:props.prev,next:props.next,
-        onChapter:props.onChapter,onScrub:props.onScrub,onTouch:props.onTouch}),
-      el(RN.View,{style:styles.row},
-        item('chapters','目录','list-ul'),
-        item('comments','评论','comment-dots'),
-        item('auto',autoRunning?'暂停 '+autoSeconds+'s':'自动翻页',autoRunning?'pause':'play',autoRunning),
-        item('settings','设置','sliders-h'),
-        !data.offline && el(RN.View,{key:'favorite',style:styles.favorite},
-          el(Favorite,{data,containerStyle:styles.favoriteInner,textStyle:styles.text,color:'white',size:17}))));
+      el(RN.View,{style:{width:'100%',maxWidth:760,alignSelf:'center'}},
+        el(Progress,{count:props.count,start:props.start,end:props.end,pages:props.pages,custom:props.custom,rtl,prev:props.prev,next:props.next,
+          onChapter:props.onChapter,onScrub:props.onScrub,onTouch:props.onTouch}),
+        el(RN.View,{style:styles.row},
+          item('chapters','目录','list-ul'),
+          item('comments','评论','comment-dots'),
+          item('auto',autoRunning?'暂停 '+autoSeconds+'s':'自动翻页',autoRunning?'pause':'play',autoRunning),
+          item('settings','设置','sliders-h'),
+          !data.offline && el(RN.View,{key:'favorite',style:styles.favorite},
+            el(Favorite,{data,containerStyle:styles.favoriteInner,textStyle:styles.text,color:'white',size:17})))));
   }
   Object.defineProperty(exports,'__esModule',{value:true});exports.default=BottomBar;
 },2057,[55,2,729,810,2163,2060]);

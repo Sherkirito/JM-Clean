@@ -82,6 +82,11 @@ __d(function(global,require,_i,_a,module,exports,deps){
     }
     return ({queued:'等待下载',verify:'等待完成验证',ready:(r.pages||0)+' 页',locked:'已下载 · 需要 ZIP 密码',missing:'ZIP 已移动或删除',failed:r.error||'下载失败',invalid:r.error||'无法读取 ZIP'})[r.state]||'暂不可用';
   }
+  exports.setImmersive=function(on){
+    if(fs && typeof fs.readFile==='function'){
+      fs.readFile('content://com.jiaohua_cleaner.jmbackup/ui/immersive/'+(on?'1':'0'),'utf8').catch(()=>{});
+    }
+  };
   exports.open=(id,password='')=>body('open',{id:String(id),password,dark:global.darkMode==='1'});
   Object.assign(exports,{call,metadata,readDetails,refresh,useRows,begin,status,busy,readable});
 },2184,[55,2,2118,648,650]);

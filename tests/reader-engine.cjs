@@ -509,6 +509,126 @@ async function samePixels(page, n, plain) {
       } finally { fs.rmSync(dir, {recursive: true, force: true}); }
     }
     console.log('PASS 本地图包按需解压、释放、失败重试');
+
+    // 7. 平板横屏（1120x787）：条漫居中限宽、右侧面板避让 (bottom=0, right=380)、横竖切换保留页码。
+    {
+      const r = await openReader(browser, {
+        count: 6,
+        viewport: {width: 1120, height: 787},
+        options: {mode: 'vertical'}
+      });
+      await shownAt(r.page, 0);
+      const colFull = await r.page.evaluate(() => document.getElementById('jm2-column').getBoundingClientRect());
+      assert(colFull.width >= 680 && colFull.width <= 920, 'tablet landscape strip width capped: ' + colFull.width);
+      assert(Math.abs((colFull.left + colFull.right) / 2 - 560) < 2, 'tablet landscape strip centered');
+      await r.page.evaluate(() => jm2Pager.setInset(0, 380));
+      await r.page.waitForTimeout(80);
+      const colInset = await r.page.evaluate(() => document.getElementById('jm2-column').getBoundingClientRect());
+      assert(colInset.right <= 742, 'strip avoids right-docked panel: ' + colInset.right);
+      await r.page.evaluate(() => jm2Pager.setInset(0, 0));
+      await r.page.waitForTimeout(80);
+      const colRestored = await r.page.evaluate(() => document.getElementById('jm2-column').getBoundingClientRect());
+      assert(Math.abs(colRestored.width - colFull.width) < 2, 'strip width restored');
+      await r.context.close();
+    }
+    {
+      const r = await openReader(browser, {
+        count: 6,
+        viewport: {width: 1120, height: 787},
+        options: {mode: 'spread-rtl', initial: 2}
+      });
+      await shownAt(r.page, 2);
+      await r.page.evaluate(() => jm2Pager.setInset(0, 380));
+      await r.page.waitForTimeout(350);
+      const unitRect = await r.page.evaluate(() => {
+        const el = document.querySelector('.jm2-unit.jm2-now .jm2-zoom');
+        return el.getBoundingClientRect();
+      });
+      assert(unitRect.right <= 742, 'spread preview clears right-docked settings panel: ' + unitRect.right);
+      await r.page.evaluate(() => jm2Pager.setInset(0, 0));
+      await r.page.waitForTimeout(350);
+      await r.page.setViewportSize({width: 787, height: 1120});
+      await r.page.waitForTimeout(120);
+      assert.deepEqual(await currentPage(r.page), [2, 3], 'portrait resize keeps current spread pages');
+      await r.page.setViewportSize({width: 1120, height: 787});
+      await r.page.waitForTimeout(120);
+      assert.deepEqual(await currentPage(r.page), [2, 3], 'landscape resize keeps current spread pages');
+      // 手动合页：封面 + 封底（[5, 0] 在右起双页下仍严格按 [左=5, 右=0] 排布），对调，删除，以及即时无闪烁切换模式。
+      await r.page.evaluate(() => jm2Pager.pair('custom', 0, [[5, 0]]));
+      await settle(r.page);
+      const customEv = await last(r.page, 'jm2Pairs');
+      assert.deepEqual(customEv.customPairs, [[5, 0]]);
+      assert.equal(customEv.custom, true);
+      assert.deepEqual(customEv.pages, [5, 0]);
+      assert.equal(customEv.shift.custom, true);
+      assert.equal(customEv.shift.can, false);
+      let visCustom = await visiblePages(r.page);
+      assert.deepEqual(visCustom.map(b => b.page), [5, 0], 'custom pair preserves explicit left/right visual order even in spread-rtl');
+      assert(visCustom[0].left < visCustom[1].left, 'page 6 on left, page 1 on right');
+      // 对调左右顺序 -> [0, 5]
+      await r.page.evaluate(() => jm2Pager.pair('custom', 0, [[0, 5]]));
+      await settle(r.page);
+      visCustom = await visiblePages(r.page);
+      assert.deepEqual(visCustom.map(b => b.page), [0, 5], 'swapped custom pair flips left/right immediately');
+      // 任意非相邻两页 [1, 4] + 清除后恢复默认相邻配对
+      await r.page.evaluate(() => jm2Pager.pair('custom', 1, [[1, 4]]));
+      await settle(r.page);
+      assert.deepEqual((await visiblePages(r.page)).map(b => b.page), [1, 4]);
+      await r.page.evaluate(() => jm2Pager.pair('custom', 0, []));
+      await settle(r.page);
+      assert.deepEqual((await last(r.page, 'jm2Pairs')).customPairs, []);
+      // 即时模式切换（用于横竖屏自动双页）：不触发黑屏淡出动画
+      const opInstant = await r.page.evaluate(() => {
+        jm2Pager.setMode('rtl', 99, true);
+        return document.getElementById('jm2').style.opacity;
+      });
+      assert.equal(opInstant, '', 'instant mode switch avoids fading to black');
+      assert.equal((await last(r.page, 'jm2Mode')).request, 99);
+      // 快速换向时，淡出队列里的旧模式不能盖掉新的即时模式。
+      await r.page.evaluate(() => {
+        jm2Pager.setMode('horizontal', 100);
+        jm2Pager.setMode('spread-rtl', 101, true);
+        jm2Pager.setInset(0, 440);
+      });
+      await settle(r.page);
+      assert.equal((await last(r.page, 'jm2Mode')).request, 101);
+      const preview = () => r.page.evaluate(() => document.querySelector('.jm2-now .jm2-zoom').getBoundingClientRect().toJSON());
+      assert((await preview()).right <= 681);
+      // 原生面板先回报竖屏高度，WebView 随后才收到新视口。
+      await r.page.evaluate(() => jm2Pager.setInset(850, 0));
+      await r.page.setViewportSize({width: 787, height: 1120});
+      await settle(r.page);
+      assert((await preview()).bottom <= 271);
+      await r.context.close();
+    }
+    {
+      const specs = Array.from({length: 6}, (_, n) => ({n, w: 300, h: 1350}));
+      const {page, context} = await openReader(browser, {
+        count: 6, specs, viewport: {width: 1120, height: 787},
+        options: {mode: 'vertical', initial: 2, prev: {title: '上一话'}}
+      });
+      await shownAt(page, 2);
+      await page.evaluate(() => { document.getElementById('jm2-scroll').scrollTop += 1900; });
+      const fraction = () => page.evaluate(() => {
+        const box = document.querySelector('.jm2-page[data-page="2"]').getBoundingClientRect();
+        return -box.top / box.height;
+      });
+      const before = await fraction();
+      assert(before > 0.5 && before < 0.55);
+      for (const update of [
+        () => page.evaluate(() => jm2Pager.setInset(0, 390)),
+        () => page.evaluate(() => jm2Pager.setInset(0, 0)),
+        () => page.setViewportSize({width: 787, height: 1120}),
+        () => page.setViewportSize({width: 1120, height: 787})
+      ]) {
+        await update();
+        await page.waitForTimeout(150);
+        assert(Math.abs(await fraction() - before) < 0.002, '长图页内位置应保持');
+        assert.deepEqual(await currentPage(page), [2, 2]);
+      }
+      await context.close();
+    }
+    console.log('PASS 平板长图页内定位、横竖屏快速切换、面板双向避让和手动合页');
   } finally {
     await browser.close();
   }

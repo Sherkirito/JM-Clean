@@ -5,12 +5,13 @@ __d(function (global, require, _i, _a, module, exports, deps) {
   const TopBar=require(deps[6]).default, BottomBar=require(deps[7]).default, keys=require(deps[8]).default || require(deps[8]);
   const history=require(deps[9]), health=require(deps[10]), colors=require(deps[11]).colors;
   const Panel=require(deps[12]).default, feeds=require(deps[13]), presentation=require(deps[14]);
-  const sheets=require(deps[15]), local=require(deps[16]), lang=require(deps[17]).lang, settingAction=require(deps[18]).setting;
+  const sheets=require(deps[15]), local=require(deps[16]), lang=require(deps[17]).lang, settingAction=require(deps[18]).setting, layout=require(deps[19]);
+  const readLayout=()=>typeof layout.read==='function'?layout.read():{width:390,height:844,isLandscape:false,isTablet:false,readerSideSheet:false,readerSideSheetWidth:0,readerSideDrawer:false,readerSideDrawerWidth:0};
   const el=React.createElement;
   const MODES=['vertical','horizontal','rtl','spread-ltr','spread-rtl'];
   const pref='jm2clean.reader.mode', autoPref='jm2clean.reader.autoSeconds', cachePref='jm2clean.reader.imageCounts';
-  const backgroundPref='jm2clean.reader.background', coverPref='jm2clean.reader.coverSingle';
-  const pairKey=id=>'jm2clean.reader.pairs.'+id, oldPairKey=id=>'jm2clean.reader.pairOffset.'+id;
+  const backgroundPref='jm2clean.reader.background', coverPref='jm2clean.reader.coverSingle', autoSpreadPref='jm2clean.reader.autoSpread';
+  const pairKey=id=>'jm2clean.reader.pairs.'+id, oldPairKey=id=>'jm2clean.reader.pairOffset.'+id, customPairKey=id=>'jm2clean.reader.customPairs.'+id;
   const backgrounds={black:'#000000',gray:'#2a2a2c',white:'#ffffff'};
   const engine=__READER_LAYOUT__;
   const protect=__READER_PROTECTION__;
@@ -24,11 +25,13 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     constructor(props) {
       super(props);
       this.state={chapter:null,error:null,webError:null,source:null,session:0,positioned:false,
-        mode:'vertical',page:0,end:0,wide:[],chrome:false,sheet:null,panel:null,
-        autoSeconds:8,autoRunning:false,cache:sheets.defaults,background:'black',coverSingle:false,singles:[],shift:null,
+        mode:'vertical',page:0,end:0,pages:[0],custom:false,wide:[],chrome:false,sheet:null,panel:null,
+        autoSeconds:8,autoRunning:false,autoSpread:false,cache:sheets.defaults,background:'black',coverSingle:false,singles:[],customPairs:[],shift:null,
         shunt:1,express:'off',needsPassword:false,password:''};
       this.chromeAnim=new RN.Animated.Value(0);
-      this.session=0;this.sequence=0;this.web=null;this.active=false;this.autoSerial=0;this.modeSerial=0;
+      this.pillAnim=new RN.Animated.Value(0);
+      this.pillTimer=0;
+      this.session=0;this.sequence=0;this.web=null;this.active=false;this.autoSerial=0;this.modeSerial=0;this.baseMode='vertical';this.manualLandscape=null;
       this.onMessage=this.onMessage.bind(this);
       this.openPanel=name=>{
         if(!this.mounted || this.state.panel || !this.state.chapter || !this.props.navigation.isFocused())return;
@@ -37,7 +40,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
           if(!this.feed)this.feed=feeds.create(this.state.chapter.id);
           this.feed.load('open');
         }
-        this.setChrome(false);this.setState({panel:name});
+        this.hidePill();this.setChrome(false);this.setState({panel:name});
       };
       this.dismissPanel=()=>this.setState({panel:null});
       this.selectChapter=item=>{
@@ -49,17 +52,18 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         if(name==='auto'){if(this.autoActive)this.pauseAuto();else this.openSheet('auto');return;}
         this.openSheet(name);
       };
-      // 面板占用的高度交给阅读引擎，把当前画面缩到面板上方。
-      this.insetSent=0;
-      this.onInset=height=>{
-        const value=Math.max(0,Math.round(height||0));
-        if(value===this.insetSent || !this.mounted)return;
-        this.insetSent=value;this.inject('jm2Pager.setInset('+value+')');
+      // 面板占用的底边或右侧尺寸交给阅读引擎，把当前画面缩到可用区域内。
+      this.insetSent=[0,0];
+      this.onInset=(height,right)=>{
+        const b=Math.max(0,Math.round(height||0)),rt=Math.max(0,Math.round(right||0));
+        if((b===this.insetSent[0] && rt===this.insetSent[1]) || !this.mounted)return;
+        this.insetSent=[b,rt];this.inject('jm2Pager.setInset('+b+','+rt+')');
       };
     }
     componentDidMount() {
       this.active=true;
-      if(RN.AccessibilityInfo.isReduceMotionEnabled)RN.AccessibilityInfo.isReduceMotionEnabled().then(value=>{
+      this.setImmersive(true);
+      if(RN.AccessibilityInfo && RN.AccessibilityInfo.isReduceMotionEnabled)RN.AccessibilityInfo.isReduceMotionEnabled().then(value=>{
         this.reduceMotion=value;this.inject('jm2Pager.setReduceMotion('+!!value+')');
       }).catch(()=>{});
       this.finish=()=>{history.flush();this.commitBook();if(this.opened)history.notify();};
@@ -71,7 +75,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       };
       RN.AppState.addEventListener('change',this.onAppState);
       this.offBlur=this.props.navigation.addListener('blur',()=>{
-        clearTimeout(this.watch);this.pauseAuto();this.finish();
+        clearTimeout(this.watch);this.hidePill();this.pauseAuto();this.setImmersive(false);this.finish();
         if(this.feed)this.feed.clearDrafts();
         this.inject('jm2Pager.suspend()');
       });
@@ -82,12 +86,17 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         if(event && event.preventDefault)event.preventDefault();
         this.dismissPanel();
       });
-      RN.AsyncStorage.multiGet([pref,'shunt',autoPref,cachePref,backgroundPref,coverPref]).then(pairs=>{
+      this.offLayout=typeof layout.subscribe==='function'?layout.subscribe(m=>this.onLayoutChange(m)):null;
+      RN.AsyncStorage.multiGet([pref,'shunt',autoPref,cachePref,backgroundPref,coverPref,autoSpreadPref]).then(pairs=>{
         if(!this.active)return;
         const value=key=>(pairs.find(p=>p[0]===key)||[])[1];
         let cache;try{cache=JSON.parse(value(cachePref));}catch(_){}
         const seconds=Number(value(autoPref)),background=value(backgroundPref);
-        this.setState({mode:MODES.indexOf(value(pref))>=0?value(pref):'vertical',shunt:parseInt(value('shunt'),10)||1,
+        const m=readLayout(),savedMode=MODES.indexOf(value(pref))>=0?value(pref):'vertical';
+        const autoSpread=value(autoSpreadPref)==='1'?true:value(autoSpreadPref)==='0'?false:!!m.isTablet;
+        this.baseMode=savedMode;
+        const mode=this.resolveAutoMode(savedMode,m,autoSpread);
+        this.setState({mode,autoSpread,shunt:parseInt(value('shunt'),10)||1,
           autoSeconds:sheets.valid(seconds)?seconds:8,cache:sheets.validCache(cache)?cache:sheets.defaults,
           background:backgrounds[background]?background:'black',coverSingle:value(coverPref)==='1'},()=>this.fetchChapter());
       }).catch(()=>{if(this.active)this.fetchChapter();});
@@ -97,7 +106,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       });
     }
     componentDidUpdate(prev,previousState) {
-      if(previousState.sheet && !this.state.sheet)this.onInset(0);
+      if((previousState.sheet || previousState.panel) && !this.state.sheet && !this.state.panel)this.onInset(0,0);
       if(prev.route.params.id!==this.props.route.params.id || prev.route.params.offlineBook!==this.props.route.params.offlineBook)this.fetchChapter();
       else if(prev.account!==this.props.account && this.feed)this.feed.clearDrafts();
       if(this.archive && this.state.source && previousState.session!==this.state.session){
@@ -107,10 +116,31 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       }
     }
     componentWillUnmount() {
+      if(this.offLayout){this.offLayout();this.offLayout=null;}
+      clearTimeout(this.pillTimer);this.pillTimer=0;
+      this.setImmersive(false);
       this.closeLocal();if(this.feed)this.feed.dispose();this.finish();this.offBlur();this.offFocus();if(this.offRemove)this.offRemove();
       RN.AppState.removeEventListener('change',this.onAppState);this.active=false;this.sequence++;
       clearTimeout(this.watch);if(this.scrubFrame)cancelAnimationFrame(this.scrubFrame);if(this.request)this.request.abort();
       if(keys && keys.removeKeyUpListener)keys.removeKeyUpListener();
+    }
+    setImmersive(on){
+      if(local && typeof local.setImmersive==='function')local.setImmersive(!!on);
+    }
+    hidePill(){
+      clearTimeout(this.pillTimer);this.pillTimer=0;
+      RN.Animated.timing(this.pillAnim,{toValue:0,duration:this.reduceMotion?0:140,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
+    }
+    flashPill(){
+      if(!this.active || !this.mounted || this.state.chrome || this.state.sheet || this.state.panel)return;
+      clearTimeout(this.pillTimer);
+      RN.Animated.timing(this.pillAnim,{toValue:1,duration:this.reduceMotion?0:120,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
+      this.pillTimer=setTimeout(()=>{
+        this.pillTimer=0;
+        if(!this.active)return;
+        RN.Animated.timing(this.pillAnim,{toValue:0,duration:this.reduceMotion?0:260,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
+      },1500);
+      if(this.pillTimer && this.pillTimer.unref)this.pillTimer.unref();
     }
     inject(code){if(this.web && this.mounted)this.web.injectJavaScript('window.jm2Pager && '+code+';true;');}
     closeLocal(){if(this.archive){local.call('close',this.archive.token).catch(()=>{});this.archive=null;}}
@@ -119,17 +149,19 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       if(this.feed){this.feed.dispose();this.feed=null;}
       this.commitBook();this.entry=null;this.lastSaved=null;this.opened=false;this.openPending=false;this.mounted=false;
       const generation=++this.sequence,params=this.props.route.params;
-      this.session++;clearTimeout(this.watch);if(this.request)this.request.abort();
+      this.session++;clearTimeout(this.watch);this.hidePill();if(this.request)this.request.abort();
       this.setChrome(false);
-      this.setState({chapter:null,error:null,source:null,webError:null,page:0,end:0,wide:[],positioned:false,sheet:null,panel:null,needsPassword:false,password:''});
+      this.setState({chapter:null,error:null,source:null,webError:null,page:0,end:0,pages:[0],custom:false,wide:[],positioned:false,sheet:null,panel:null,needsPassword:false,password:''});
       this.restartPending=params.restartChapter===String(params.id);
       const saved=Promise.all([
         this.restartPending?Promise.resolve(0):history.position(String(params.id)).catch(()=>null),
-        RN.AsyncStorage.multiGet([pairKey(params.id),oldPairKey(params.id)]).then(rows=>{
-          let list=null;try{list=JSON.parse(rows[0][1]);}catch(_){}
-          if(Array.isArray(list))return list.filter(n=>Number.isInteger(n) && n>=0);
-          return rows[1][1]==='1'?[0]:rows[1][1]==='0'?[]:null;
-        },()=>null)
+        RN.AsyncStorage.multiGet([pairKey(params.id),oldPairKey(params.id),customPairKey(params.id)]).then(rows=>{
+          let list=null,customList=[];
+          try{list=JSON.parse(rows[0][1]);}catch(_){}
+          try{const parsed=JSON.parse(rows[2] && rows[2][1]);if(Array.isArray(parsed))customList=parsed.filter(p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[1]>=0);}catch(_){}
+          const singles=Array.isArray(list)?list.filter(n=>Number.isInteger(n) && n>=0):(rows[1][1]==='1'?[0]:rows[1][1]==='0'?[]:null);
+          return {singles,customPairs:customList};
+        },()=>({singles:null,customPairs:[]}))
       ]);
       if(params.offlineBook){this.openLocal(params,generation,saved,password);return;}
       const failed=reason=>{
@@ -145,14 +177,14 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         const chapter=Object.assign({},data,{id:data.id==null?params.id:data.id,series});
         this.chapterHost=route && route.host || global.api_host;
         this.entry=history.info(chapter,params,this.props.album);
-        saved.then(([position,singles])=>this.ready(generation,chapter,position,singles));
+        saved.then(([position,pairInfo])=>this.ready(generation,chapter,position,pairInfo));
       },failed);
     }
     async openLocal(params,generation,saved,password){
       try{
         const rows=(await local.refresh()).filter(r=>r.book===String(params.offlineBook)&&local.readable(r)).sort((a,b)=>a.episode-b.episode);
         const row=rows.find(r=>r.id===String(params.id));if(!row)throw Error('本地 ZIP 已移动、删除或尚未下载');
-        const [position,singles]=await saved;if(position==null)throw Error('暂时无法读取本机阅读进度');
+        const [position,pairInfo]=await saved;if(position==null)throw Error('暂时无法读取本机阅读进度');
         if(row.state==='locked' && !password)throw Error('请输入来源提供的 ZIP 密码');
         const archive=await local.open(row.id,password);
         if(!this.active || generation!==this.sequence){local.call('close',archive.token).catch(()=>{});return;}
@@ -160,14 +192,16 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         const chapter={offline:true,id:row.id,series_id:row.book,name:row.title||row.name,images:Array(archive.pages).fill(0),
           series:rows.map(c=>({id:c.id,name:c.name,sort:c.episode}))};
         this.entry=history.info(chapter,params,{id:row.book,name:row.title});
-        this.ready(generation,chapter,position,singles);
+        this.ready(generation,chapter,position,pairInfo);
       }catch(e){if(this.active && generation===this.sequence)this.setState({error:e.message||'无法打开本地 ZIP',needsPassword:/密码/.test(e.message||'')});}
     }
-    ready(generation,chapter,position,singles){
+    ready(generation,chapter,position,pairInfo){
       if(!this.active || generation!==this.sequence)return;
       if(position==null){this.setState({error:'暂时无法读取本机阅读进度，请重试'});return;}
+      const singles=pairInfo && Array.isArray(pairInfo.singles)?pairInfo.singles:Array.isArray(pairInfo)?pairInfo:null;
+      const customPairs=pairInfo && Array.isArray(pairInfo.customPairs)?pairInfo.customPairs.filter(p=>p[0]<chapter.images.length&&p[1]<chapter.images.length&&p[0]!==p[1]):[];
       this.customPairs=Array.isArray(singles);
-      this.setState({chapter,singles:this.customPairs?singles:this.defaultSingles()},()=>this.reload(Math.min(position,chapter.images.length-1)));
+      this.setState({chapter,singles:this.customPairs?singles:this.defaultSingles(),customPairs},()=>this.reload(Math.min(position,chapter.images.length-1)));
     }
     defaultSingles(){return this.state.coverSingle?[0]:[];}
     commitBook(){
@@ -190,13 +224,14 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       const url='https://'+host+'/chapter_view_template?'+Object.keys(query).map(k=>k+'='+encodeURIComponent(query[k])).join('&');
       const around=this.neighbours(s.chapter),title=item=>item?{title:lang(chapterTitle(item,around.series.indexOf(item)))}:null;
       const options={session,count:s.chapter.images.length,mode:s.mode,initial,cache:s.cache,offline:!!this.archive,
-        singles:s.singles,defaultSingles:this.defaultSingles(),background:backgrounds[s.background],
+        singles:s.singles,defaultSingles:this.defaultSingles(),customPairs:s.customPairs,background:backgrounds[s.background],
         prev:title(around.prev),next:title(around.next),reduceMotion:!!this.reduceMotion};
       this.injected=protect+'\n;('+engine+')('+JSON.stringify(options)+');true;';
-      this.mounted=false;this.insetSent=0;this.shiftAnchor=null;this.loadStarted=this.archive?0:Date.now();
+      this.bootMode=options.mode;
+      this.mounted=false;this.insetSent=[0,0];this.shiftAnchor=null;this.loadStarted=this.archive?0:Date.now();
       this.watchLoad(session);
       this.setState({source:this.archive?{uri:this.archive.uri}:{uri:url,headers:client.headers(stamp)},session,webError:null,
-        page:initial,end:initial,positioned:false,sheet:null,panel:null});
+        page:initial,end:initial,pages:[initial],custom:false,positioned:false,sheet:null,panel:null});
     }
     missingChapter(){return this.props.route.params.fromHistory?'章节已下架或不存在，本机观看记录已保留':'章节已下架或不存在';}
     watchLoad(session){
@@ -206,12 +241,13 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     }
     onFocus(){
       if(this.background || !this.active || !this.props.navigation.isFocused())return;
+      this.setImmersive(true);
       if(this.state.source && this.state.session===this.session && !this.mounted)this.watchLoad(this.session);
       this.inject('jm2Pager.resume()');
     }
     failWeb(session,text,localFailure) {
       if(!this.active || session!==this.session)return;
-      this.pauseAuto();
+      this.pauseAuto();this.hidePill();
       this.session++;this.mounted=false;
       if(this.loadStarted && !localFailure)health.record(this.chapterHost,'reader',false,Date.now()-this.loadStarted);
       this.loadStarted=0;clearTimeout(this.watch);this.setChrome(false);this.setState({webError:text,panel:null,sheet:null});
@@ -231,13 +267,14 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     }
     setChrome(shown){
       if(!!shown===this.state.chrome)return;
+      if(shown)this.hidePill();else this.setImmersive(true);
       this.setState({chrome:!!shown});
       RN.Animated.timing(this.chromeAnim,{toValue:shown?1:0,duration:this.reduceMotion?0:170,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
       this.inject('jm2Pager.setChrome('+!!shown+')');
     }
     openSheet(name){
       if(!this.mounted)return RN.ToastAndroid.show('请等画面加载出来后再调整',RN.ToastAndroid.SHORT);
-      this.pauseAuto();this.setChrome(false);this.setState({sheet:name});
+      this.hidePill();this.pauseAuto();this.setChrome(false);this.setState({sheet:name});
     }
     closeSheet(back){this.setState({sheet:back||null});if(!back)this.setChrome(true);}
     openChapter(item){
@@ -268,10 +305,41 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       RN.AsyncStorage.setItem(autoPref,String(seconds)).catch(()=>{});
       this.inject('jm2Pager.setAuto('+seconds+','+(++this.autoSerial)+')');
     }
+    sendMode(mode,instant){
+      if(!this.mounted)return;
+      this.inject('jm2Pager.setMode('+JSON.stringify(mode)+','+(++this.modeSerial)+','+!!instant+')');
+    }
+    resolveAutoMode(baseMode,m,autoSpread){
+      if(!autoSpread || this.manualLandscape!==null)return baseMode;
+      if(m && m.isLandscape && (baseMode==='horizontal'||baseMode==='rtl'))return baseMode==='rtl'?'spread-rtl':'spread-ltr';
+      if(m && !m.isLandscape && (baseMode==='spread-ltr'||baseMode==='spread-rtl'))return baseMode==='spread-rtl'?'rtl':'horizontal';
+      return baseMode;
+    }
+    onLayoutChange(m){
+      if(!this.active)return;
+      // 手选排版只覆盖当前方向，同方向的沉浸栏尺寸变化不打断手选。
+      if(this.manualLandscape!==m.isLandscape)this.manualLandscape=null;
+      const next=this.resolveAutoMode(this.baseMode,m,this.state.autoSpread);
+      if(next!==this.state.mode){
+        this.setState({mode:next});
+        this.sendMode(next,true);
+      }
+    }
+    toggleAutoSpread(value){
+      const next=!!value;
+      this.manualLandscape=null;
+      RN.AsyncStorage.setItem(autoSpreadPref,next?'1':'0').catch(()=>{});
+      const target=this.resolveAutoMode(this.baseMode,readLayout(),next),changed=target!==this.state.mode;
+      this.setState({autoSpread:next,mode:target});
+      if(changed)this.sendMode(target,false);
+    }
     changeMode(mode){
       if(MODES.indexOf(mode)<0 || mode===this.state.mode)return;
+      const kind=v=>v==='vertical'?'strip':v.indexOf('spread')===0?'spread':'single';
+      if(kind(mode)!==kind(this.state.mode))this.manualLandscape=mode==='vertical'?null:readLayout().isLandscape;
+      this.baseMode=mode;
       this.setState({mode});
-      this.inject('jm2Pager.setMode('+JSON.stringify(mode)+','+(++this.modeSerial)+')');
+      this.sendMode(mode,false);
       RN.AsyncStorage.setItem(pref,mode).catch(()=>RN.ToastAndroid.show('阅读方式已应用，本机保存失败',RN.ToastAndroid.SHORT));
     }
     changeBackground(name){
@@ -321,6 +389,18 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       const write=sameList(list,this.defaultSingles())?RN.AsyncStorage.multiRemove([key,oldPairKey(chapter.id)]):RN.AsyncStorage.multiSet([[key,JSON.stringify(list)]]);
       write.catch(()=>RN.ToastAndroid.show('合页已应用，本机保存失败',RN.ToastAndroid.SHORT));
     }
+    saveCustomPairs(list){
+      const chapter=this.state.chapter;if(!chapter)return;
+      const clean=Array.isArray(list)?list:[];
+      this.setState({customPairs:clean});
+      const key=customPairKey(chapter.id);
+      const write=clean.length?RN.AsyncStorage.setItem(key,JSON.stringify(clean)):RN.AsyncStorage.multiRemove([key]);
+      write.catch(()=>RN.ToastAndroid.show('手动合页已应用，本机保存失败',RN.ToastAndroid.SHORT));
+    }
+    applyCustomPairs(list,focusPage){
+      const focus=Number.isInteger(focusPage)?focusPage:this.state.page;
+      this.inject('jm2Pager.pair("custom",'+focus+','+JSON.stringify(list)+')');
+    }
     onMessage(event,session) {
       if(!this.active || session!==this.session)return;
       let msg;try{msg=JSON.parse(event.nativeEvent.data);}catch(_){return;}
@@ -339,15 +419,22 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         case 'jm2Mounted':
           if(this.mounted)return;
           this.mounted=true;clearTimeout(this.watch);
+          // 加载期间旋转时，启动脚本仍持有旧模式。只补发当前会话最后一次选择。
+          if((msg.mode || this.bootMode)!==this.state.mode)this.sendMode(this.state.mode,true);
           if(this.loadStarted)health.record(this.chapterHost,'reader',true,Date.now()-this.loadStarted);
           this.loadStarted=0;this.setState({positioned:true});
           if(this.state.chrome)this.inject('jm2Pager.setChrome(true)');
+          else this.flashPill();
           if(this.reduceMotion)this.inject('jm2Pager.setReduceMotion(true)');
           return;
         case 'jm2Page':
           if(!Number.isInteger(msg.page))return;
-          this.setState(Object.assign({page:msg.page,end:Number.isInteger(msg.end)?msg.end:msg.page,wide:Array.isArray(msg.wide)?msg.wide:[]},
-            msg.shift && typeof msg.shift==='object'?{shift:msg.shift}:null));
+          this.setState(Object.assign({
+            page:msg.page,end:Number.isInteger(msg.end)?msg.end:msg.page,
+            pages:Array.isArray(msg.pages)&&msg.pages.length?msg.pages:[msg.page],custom:!!msg.custom,
+            wide:Array.isArray(msg.wide)?msg.wide:[]
+          },msg.shift && typeof msg.shift==='object'?{shift:msg.shift}:null));
+          this.flashPill();
           this.saveProgress(msg.page);return;
         case 'jm2Shown':return this.onShown(msg.page);
         case 'jm2Menu':
@@ -360,8 +447,12 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         case 'jm2Pairs':
           if(msg.shift && typeof msg.shift==='object')this.setState({shift:msg.shift});
           if(Array.isArray(msg.singles))this.savePairs(msg.singles);
+          if(Array.isArray(msg.customPairs))this.saveCustomPairs(msg.customPairs);
+          if(Array.isArray(msg.pages) && msg.pages.length)this.setState({page:msg.page,end:Number.isInteger(msg.end)?msg.end:msg.page,pages:msg.pages,custom:!!msg.custom});
           return;
-        case 'jm2Mode':if(msg.ok && MODES.indexOf(msg.mode)>=0 && msg.mode!==this.state.mode)this.setState({mode:msg.mode});return;
+        case 'jm2Mode':
+          if(msg.request===this.modeSerial && !msg.ok && MODES.indexOf(msg.mode)>=0)this.setState({mode:msg.mode});
+          return;
         case 'jm2Auto':
           if(msg.request!==this.autoSerial)return;
           this.autoActive=msg.running===true;this.setState({autoRunning:this.autoActive});
@@ -380,11 +471,17 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       if(s.sheet==='settings'){
         const options=this.sourceOptions(),current=s.express==='on'?'express':s.shunt;
         const picked=options.find(o=>o[0]===current);
-        body=el(sheets.Settings,{mode:s.mode,background:s.background,cache:s.cache,
+        body=el(sheets.Settings,{mode:s.mode,background:s.background,cache:s.cache,autoSpread:s.autoSpread,
           source:!chapter.offline && options.length?(picked?picked[1]:'默认'):null,
-          pairing:{shift:s.shift,coverSingle:s.coverSingle,onShift:()=>this.shiftPairs(),onCover:v=>this.toggleCover(v)},
+          pairing:{shift:s.shift,coverSingle:s.coverSingle,customCount:(s.customPairs||[]).length,onShift:()=>this.shiftPairs(),onCover:v=>this.toggleCover(v),onCustomPairs:()=>this.setState({sheet:'customPairs'})},
+          onAutoSpread:v=>this.toggleAutoSpread(v),
           onMode:m=>this.changeMode(m),onBackground:b=>this.changeBackground(b),
           onCache:()=>this.setState({sheet:'cache'}),onSource:()=>this.setState({sheet:'source'}),onClose:close});
+      }else if(s.sheet==='customPairs'){
+        onBack=back;
+        body=el(sheets.CustomPairs,{count:chapter.images.length,currentPage:s.page,rtl:s.mode==='rtl'||s.mode==='spread-rtl',
+          pairs:s.customPairs||[],onChange:(list,focus)=>this.applyCustomPairs(list,focus),
+          onJump:p=>this.scrub(p,true),onBack:back,onClose:close});
       }else if(s.sheet==='auto')body=el(sheets.Interval,{seconds:s.autoSeconds,onClose:close,onStart:v=>this.startAuto(v)});
       else if(s.sheet==='cache'){onBack=back;body=el(sheets.Cache,{cache:s.cache,onBack:back,onClose:close,onSave:c=>this.saveCache(c)});}
       else if(s.sheet==='source'){
@@ -416,10 +513,10 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       const waitingForAccess=this.archive && s.fileReady!==s.session;
       const around=chapter?this.neighbours(chapter):{};
       const subtitle=chapter && around.index>=0 && around.series.length>1?chapterTitle(around.series[around.index],around.index):'';
-      const range=s.page===s.end?String(s.page+1):(s.page+1)+'-'+(s.end+1);
+      const range=s.custom && Array.isArray(s.pages) && s.pages.length===2?(s.pages[0]+1)+'+'+(s.pages[1]+1):s.page===s.end?String(s.page+1):(s.page+1)+'-'+(s.end+1);
       const top=this.chromeAnim.interpolate({inputRange:[0,1],outputRange:[-90,0]});
       const bottom=this.chromeAnim.interpolate({inputRange:[0,1],outputRange:[150,0]});
-      const pill=this.chromeAnim.interpolate({inputRange:[0,1],outputRange:[1,0]});
+      const pill=this.pillAnim;
       return el(RN.View,{style:{flex:1,backgroundColor}},
         el(RN.StatusBar,{hidden:true,translucent:true,barStyle:'light-content'}),
         s.source && chapter && el(RN.View,{style:{flex:1},pointerEvents:s.positioned?'auto':'none',
@@ -448,15 +545,15 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         !loading && el(RN.Animated.View,{pointerEvents:s.chrome?'box-none':'none',style:{position:'absolute',top:0,left:0,right:0,opacity:this.chromeAnim,transform:[{translateY:top}]}},
           el(TopBar,{data:chapter,title:chapter.name,subtitle})),
         !loading && el(RN.Animated.View,{pointerEvents:s.chrome?'box-none':'none',style:{position:'absolute',bottom:0,left:0,right:0,opacity:this.chromeAnim,transform:[{translateY:bottom}]}},
-          el(BottomBar,{key:String(chapter.id),data:chapter,mode:s.mode,count:chapter.images.length,start:s.page,end:s.end,
+          el(BottomBar,{key:String(chapter.id),data:chapter,mode:s.mode,count:chapter.images.length,start:s.page,end:s.end,pages:s.pages,custom:s.custom,
             prev:around.prev,next:around.next,onChapter:item=>this.openChapter(item),onScrub:(n,done)=>this.scrub(n,done),onTouch:()=>this.pauseAuto(),
             autoRunning:s.autoRunning,autoSeconds:s.autoSeconds,onAction:this.onAction})),
         s.panel && el(Panel,{key:chapter.id+'-'+s.panel,kind:s.panel,chapter,feed:this.feed,navigation:this.props.navigation,
-          onDismiss:this.dismissPanel,onSelect:this.selectChapter,reduceMotion:this.reduceMotion}),
+          onDismiss:this.dismissPanel,onSelect:this.selectChapter,onInset:this.onInset,reduceMotion:this.reduceMotion}),
         chapter && this.renderSheet());
     }
   }
   Object.defineProperty(exports,'__esModule',{value:true});
   exports.default=connect(state=>({Setting:state.Setting,album:state.Detail && state.Detail.detailList,
     account:state.Member && state.Member.isLogin && (state.Member.memberInfo||{}).username}),{setting:settingAction})(Reader);
-},2054,[55,2,410,650,648,1630,2061,2057,2100,2161,2158,729,2168,2165,2180,2183,2184,651,647]);
+},2054,[55,2,410,650,648,1630,2061,2057,2100,2161,2158,729,2168,2165,2180,2183,2184,651,647,2186]);

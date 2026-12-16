@@ -54,9 +54,17 @@ __d(function (g, r, i, a, m, e, d) {
       return _0x54c140 ? _0x4f7aee : _0x34944f;
     })(_0x112b6a);
   }
+  // 只调整书架单元宽度，卡片自身靠百分比布局，旋转时复用已有的卡片组件。
+  const cardStyle = {width: "100%", height: "auto", paddingTop: 5, padding: 3};
+  const bookKey = item => String(item.id);
   e.default = function (_0x4baf14) {
     var _0x50c3a3 = _0x4baf14.item,
-      _0x2ef1fc = "26" === _0x50c3a3.id;
+      _0x2ef1fc = "26" === _0x50c3a3.id,
+      _layout = r(d[9]).useLayout(!0);
+    const renderBook = n.default.useCallback(({item}) =>
+      n.default.createElement(o.View, {style: {width: _layout.shelfWidth}},
+        n.default.createElement(c.default, {showUpdate: _0x2ef1fc, item, containerStyle: cardStyle})),
+      [_layout.shelfWidth, _0x2ef1fc]);
     return n.default.createElement(o.View, {
       style: [l.comicHorizontalListStyle.listBlock, (0, p.isDarkMode)() && {
         backgroundColor: f.colors.backgroundDark
@@ -92,21 +100,13 @@ __d(function (g, r, i, a, m, e, d) {
     }, (0, s.lang)("查看更多")))), n.default.createElement(o.FlatList, {
       nestedScrollEnabled: !0,
       data: _0x50c3a3.content,
-      renderItem: function (_0x3133c8) {
-        var _0x1c1944 = _0x3133c8.item;
-        return n.default.createElement(c.default, {
-          showUpdate: _0x2ef1fc,
-          item: _0x1c1944
-        });
-      },
+      renderItem: renderBook,
       horizontal: !0,
-      keyExtractor: function (_0x17117f) {
-        return _0x17117f.id;
-      },
+      keyExtractor: bookKey,
       showsHorizontalScrollIndicator: !1,
       windowSize: 3,
-      initialNumToRender: 4,
+      initialNumToRender: _layout.shelfVisible,
       maxToRenderPerBatch: 3
     }));
   };
-}, 1422, [1, 55, 2, 1423, 1424, 825, 651, 729, 655]);
+}, 1422, [1, 55, 2, 1423, 1424, 825, 651, 729, 655, 2186]);

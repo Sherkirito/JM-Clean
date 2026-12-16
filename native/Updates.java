@@ -235,15 +235,20 @@ final class Updates implements Application.ActivityLifecycleCallbacks {
                 !Arrays.equals(next.signatures,current.signatures)) throw new IOException("安装包的版本、包名或签名不匹配");
     }
 
+    Activity currentActivity() { return foreground; }
+
     @Override public void onActivityResumed(Activity a) {
         foreground=a;
+        if ("com.jiaohua_browser.MainActivity".equals(a.getClass().getName())) Immersive.onResume(a);
         if (!started && "com.jiaohua_browser.MainActivity".equals(a.getClass().getName())) {started=true;check(true);}
         else maybeOffer();
     }
     @Override public void onActivityPaused(Activity a) {if(foreground==a)foreground=null;}
-    @Override public void onActivityCreated(Activity a,Bundle b) {}
+    @Override public void onActivityCreated(Activity a,Bundle b) {
+        if ("com.jiaohua_browser.MainActivity".equals(a.getClass().getName())) Immersive.configureWindow(a);
+    }
     @Override public void onActivityStarted(Activity a) {}
     @Override public void onActivityStopped(Activity a) {}
     @Override public void onActivitySaveInstanceState(Activity a,Bundle b) {}
-    @Override public void onActivityDestroyed(Activity a) {}
+    @Override public void onActivityDestroyed(Activity a) { Immersive.onDestroy(a); }
 }

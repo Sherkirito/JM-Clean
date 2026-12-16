@@ -97,7 +97,9 @@ __d(function (g, r, i, a, m, e, d) {
             var _0x239fdf;
           },
           key: _0xadd664.id,
-          style: [v.workCard, (0, s.isDarkMode)() && {
+          style: [v.workCard, {
+            width: Math.max(130, Math.min(200, Math.round(r(d[10]).tabAvailWidth() * 0.32)))
+          }, (0, s.isDarkMode)() && {
             backgroundColor: u.colors.backgroundDark
           }]
         }, o.default.createElement(f.default, {
@@ -120,7 +122,7 @@ __d(function (g, r, i, a, m, e, d) {
       },
       showsHorizontalScrollIndicator: !1,
       windowSize: 3,
-      initialNumToRender: 4,
+      initialNumToRender: r(d[10]).read(r(d[10]).tabAvailWidth()).shelfVisible,
       maxToRenderPerBatch: 3
     }));
   });
@@ -158,4 +160,4 @@ __d(function (g, r, i, a, m, e, d) {
       textDecorationLine: "underline"
     }
   });
-}, 1598, [1, 55, 2, 825, 651, 729, 730, 655, 410, 718]);
+}, 1598, [1, 55, 2, 825, 651, 729, 730, 655, 410, 718, 2186]);

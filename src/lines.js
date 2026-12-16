@@ -1,9 +1,10 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   const React=require(deps[0]), RN=require(deps[1]), connect=require(deps[2]).connect;
   const setting=require(deps[3]).setting, api=require(deps[4]), health=require(deps[5]), client=require(deps[6]).default;
-  const el=React.createElement, colors=require(deps[7]).colors, accent=colors.secondary;
+  const el=React.createElement, colors=require(deps[7]).colors, accent=colors.secondary, layout=require(deps[9]);
   function label(value,size,color,weight){return el(RN.Text,{style:{fontSize:size,color:color,fontWeight:weight||'400'}},value);}
   function Lines(props){
+    const m=layout.useLayout(false), wide=m.width>=680;
     const [,update]=React.useReducer(n=>n+1,0), [busy,setBusy]=React.useState([]), [waiting,setWaiting]=React.useState(false);
     const run=React.useRef(null), list=health.hosts(), recommended=health.order(list)[0];
     const dark=global.darkMode==='1', surface=dark?colors.backgroundDark:'white', ink=dark?colors.textPrimaryDark:colors.main, muted=dark?colors.primary:colors.tertiary;
@@ -40,7 +41,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
       const details=['首页 '+time(stat.last.home),'章节 '+time(stat.last.reader||stat.last.chapter)].join('    ');
       const title='线路 '+(i+1);
       return el(RN.View,{key:host,style:{backgroundColor:surface,borderWidth:current?2:1,borderColor:current?accent:edge,
-        borderRadius:10,marginHorizontal:12,marginBottom:10,padding:12,flexDirection:'row',alignItems:'center'}},
+        borderRadius:10,width:wide?'48.2%':undefined,marginHorizontal:wide?'0.9%':12,marginBottom:10,padding:12,flexDirection:'row',alignItems:'center'}},
         el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:'使用'+title+(current?'，当前':'')+(best?'，推荐':''),
           onPress:()=>choose(host),style:{flex:1,minHeight:68,justifyContent:'center',paddingRight:8}},
           el(RN.View,{style:{flexDirection:'row',flexWrap:'wrap',alignItems:'center'}},label(title,17,ink,'bold'),
@@ -53,10 +54,11 @@ __d(function(global,require,_i,_a,module,exports,deps){
       el(RN.View,{style:{flexDirection:'row',minHeight:45,paddingLeft:15,paddingRight:3,alignItems:'center',justifyContent:'space-between'}},
         settings && el(require(deps[8]).Controls,{}),el(RN.View,{style:{flex:1}},label('选择线路',18,'white','bold')),control('全部重测',()=>measure(list),!list.length||busy.length>0)),
       el(RN.ScrollView,{style:{backgroundColor:canvas},contentContainerStyle:{paddingBottom:20}},
-        !settings && control('本地下载',()=>props.navigation.navigate('OfflineLibrary'),false),
-        el(RN.Text,{style:{fontSize:13,lineHeight:19,color:muted,paddingHorizontal:15,paddingVertical:12}},'点线路进入。推荐参考首页和章节的加载表现。'),
-        waiting && label(props.Setting.isLoading?'正在连接…':'连接失败，点线路重试',14,accent),
-        list.length?list.map(row):el(RN.ActivityIndicator,{color:accent})));
+        el(RN.View,{style:{width:'100%',maxWidth:880,alignSelf:'center'}},
+          !settings && control('本地下载',()=>props.navigation.navigate('OfflineLibrary'),false),
+          el(RN.Text,{style:{fontSize:13,lineHeight:19,color:muted,paddingHorizontal:15,paddingVertical:12}},'点线路进入。推荐参考首页和章节的加载表现。'),
+          waiting && label(props.Setting.isLoading?'正在连接…':'连接失败，点线路重试',14,accent),
+          list.length?el(RN.View,{style:wide?{flexDirection:'row',flexWrap:'wrap',paddingHorizontal:6}:null},list.map(row)):el(RN.ActivityIndicator,{color:accent}))));
   }
   Object.defineProperty(exports,'__esModule',{value:true});exports.default=connect(s=>({Setting:s.Setting}),{setting})(Lines);
-},2125,[55,2,410,647,650,2158,648,729,2180]);
+},2125,[55,2,410,647,650,2158,648,729,2180,2186]);

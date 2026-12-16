@@ -2,9 +2,11 @@ package org.jmclean.backup;
 
 import android.app.Activity;
 import android.content.*;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 
@@ -13,15 +15,18 @@ public final class UpdateActivity extends Activity {
     private TextView status, notes;
     private ProgressBar progress;
     private Button primary, full, browser;
+    private LinearLayout body;
     private final Runnable render=this::render;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved); setTitle("软件更新");
         updates=Updates.get(this);
         ScrollView scroll=new ScrollView(this);
-        LinearLayout body=new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout frame=new FrameLayout(this);
+        body=new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL);
         int pad=Math.round(20*getResources().getDisplayMetrics().density); body.setPadding(pad,pad,pad,pad);
-        scroll.addView(body); setContentView(scroll);
+        frame.addView(body,bodyLayout(getResources().getConfiguration()));
+        scroll.addView(frame); setContentView(scroll);
         if(getActionBar()==null){
             TextView title=new TextView(this); title.setTextSize(24); title.setText("软件更新"); body.addView(title);
         }
@@ -37,6 +42,15 @@ public final class UpdateActivity extends Activity {
     }
     private Button button(LinearLayout row,String text,View.OnClickListener action) {
         Button b=new Button(this); b.setText(text); b.setAllCaps(false); row.addView(b); b.setOnClickListener(action); return b;
+    }
+    private FrameLayout.LayoutParams bodyLayout(Configuration cfg) {
+        float density=getResources().getDisplayMetrics().density;
+        int w=cfg.screenWidthDp>600?Math.round(560*density):FrameLayout.LayoutParams.MATCH_PARENT;
+        return new FrameLayout.LayoutParams(w,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER_HORIZONTAL);
+    }
+    @Override public void onConfigurationChanged(Configuration next) {
+        super.onConfigurationChanged(next);
+        if(body!=null)body.setLayoutParams(bodyLayout(next));
     }
     @Override protected void onStart(){super.onStart();updates.observe(render);}
     @Override protected void onStop(){updates.remove(render);super.onStop();}

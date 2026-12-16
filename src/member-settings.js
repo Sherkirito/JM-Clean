@@ -344,6 +344,12 @@ __d(function(g, r, i, a, m, e, d) {
                     closeCallBack: this.closePopBanner,
                     isCanClose: !0
                 }))), p.default.createElement(h.View, {
+                    style: {
+                        width: "100%",
+                        maxWidth: 720,
+                        alignSelf: "center"
+                    }
+                }, p.default.createElement(h.View, {
                     style: B.settingRow
                 }, _0x434c91.map(function(_0xd857cc, _0x1f6a32) {
                     return p.default.createElement(_0x3eafc7, {
@@ -372,7 +378,7 @@ __d(function(g, r, i, a, m, e, d) {
                 }, "界面语言"), p.default.createElement(h.Text, {
                     style: B.settingRowRightText
                 }, "简体中文")), p.default.createElement(_0x3eafc7, {
-                    title: "软件更新", content: "1.2.0 · 检查更新", icon: true, onPress: r(d[25]).check
+                    title: "软件更新", content: "1.3.0 · 检查更新", icon: true, onPress: r(d[25]).check
                 }), p.default.createElement(_0x3eafc7, {
                     title: "备份与恢复",content:"导入 / 导出",onPress:r(d[24]).show,icon:true
                 }), p.default.createElement(_0x3eafc7, {
@@ -416,7 +422,7 @@ __d(function(g, r, i, a, m, e, d) {
                     }
                 }, p.default.createElement(h.Text, {
                     style: B.logoutText
-                }, (0, L.lang)("會員登出")))));
+                }, (0, L.lang)("會員登出"))))));
             }
         } ]), _0x1e78ef;
     }(p.Component), T = (0, _.connect)(function(_0x2ee0fe) {

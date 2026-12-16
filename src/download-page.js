@@ -30,7 +30,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
     }
     const dark=global.darkMode==='1',ink=dark?'white':colors.main;
     return el(RN.View,{style:{flex:1,paddingTop:RN.StatusBar.currentHeight||0,backgroundColor:colors.main}},el(Header,{title:'下载页'}),
-      el(RN.ScrollView,{keyboardShouldPersistTaps:'always',contentContainerStyle:{padding:16},style:{backgroundColor:dark?colors.backgroundDark:'white'}},
+      el(RN.ScrollView,{keyboardShouldPersistTaps:'always',contentContainerStyle:{padding:16,width:'100%',maxWidth:680,alignSelf:'center'},style:{backgroundColor:dark?colors.backgroundDark:'white'}},
         row && el(RN.View,{style:{marginBottom:14}},el(RN.Text,{accessibilityLiveRegion:'polite',style:{color:ink,fontSize:16,marginBottom:8}},lib.status(row)),
           el(RN.Button,{title:'查看本地下载',onPress:()=>navigation.navigate('OfflineLibrary'),color:colors.secondary})),
         row && (['queued','running','paused'].includes(row.state)||lib.readable(row))?null:

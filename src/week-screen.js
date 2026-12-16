@@ -1,6 +1,6 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   const Week=require(deps[0]).default,client=require(deps[1]).default,api=require(deps[2]);
-  const React=require(deps[3]),PageStatus=require(deps[4]).PageStatus;
+  const React=require(deps[3]),PageStatus=require(deps[4]).PageStatus,layout=require(deps[5]);
   const identified=item=>item && (typeof item.id==='number' || typeof item.id==='string');
   class WeeklyScreen extends Week{
     componentDidMount(){
@@ -21,12 +21,13 @@ __d(function(global,require,_i,_a,module,exports,deps){
       };
       this.onTypeChange=()=>this.loadList(this.state.selected);
       this.getWeekData();
+      this._unsubLayout=layout.subscribe(()=>this.forceUpdate());
     }
     failed(revision,message){
       if(this.live && this.revision===revision)this.setState({weekError:message});
     }
     cancel(){this.revision++;if(this.request)this.request.abort();this.request=null;}
-    componentWillUnmount(){this.live=false;this.cancel();}
+    componentWillUnmount(){this.live=false;this.cancel();if(this._unsubLayout){this._unsubLayout();this._unsubLayout=null;}}
     onValueChange(id){if(id!==this.state.selected)this.setState({selected:id},()=>this.loadList(id));}
     loadList(id){
       if(!this.live)return;
@@ -46,4 +47,4 @@ __d(function(global,require,_i,_a,module,exports,deps){
     }
   }
   Object.defineProperty(exports,'__esModule',{value:true});exports.default=WeeklyScreen;
-},2182,[2050,648,650,55,2180]);
+},2182,[2050,648,650,55,2180,2186]);

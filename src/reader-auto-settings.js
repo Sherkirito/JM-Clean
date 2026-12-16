@@ -1,7 +1,9 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   // 阅读页的底部面板。整个阅读页只有一个面板窗口：换子页面、展开收起分组时高度都平滑过渡。
   // 面板不加遮罩，改动立即作用在画面上；画面会缩到面板上方，边调边看。
-  const React=require(deps[0]),RN=require(deps[1]),colors=require(deps[2]).colors,Icon=require(deps[3]).default,el=React.createElement;
+  const React=require(deps[0]),RN=require(deps[1]),colors=require(deps[2]).colors,Icon=require(deps[3]).default,layout=require(deps[4]),el=React.createElement;
+  const SideCtx=React.createContext(false);
+  const useMetrics=()=>layout && typeof layout.useLayout==='function'?layout.useLayout(false):{readerSideSheet:false,readerSideSheetWidth:0,width:390,height:844};
   const defaults={keep:6,ahead:2},keepMax=100,aheadMax=20;
   const inRange=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
   const valid=n=>inRange(n,2,30);
@@ -11,57 +13,79 @@ __d(function(global,require,_i,_a,module,exports,deps){
   // 分组展开收起时，提前告诉面板最终高度会变多少，画面缩放和面板展开同时进行。
   const Expect=React.createContext(null);
 
-  // 面板外壳。onInset 报告面板最终占用的高度。
+  // 面板外壳。onInset 报告面板最终占用的底边或右侧尺寸。
   function Sheet({page,onBack,onClose,onInset,children}){
+    const m=useMetrics(), side=!!m.readerSideSheet, sideW=m.readerSideSheetWidth||360;
     const height=React.useRef(new RN.Animated.Value(0)).current;
     const fade=React.useRef(new RN.Animated.Value(1)).current;
-    const box=React.useRef({page,natural:0,sent:-1,timer:0,burst:false,base:0,delta:0}).current;
+    const animation=React.useRef(side?'fade':'slide').current;
+    const box=React.useRef({page,natural:0,sentB:-1,sentR:-1,timer:0,burst:false,base:0,delta:0,side:false}).current;
     const [moving,setMoving]=React.useState(false);
     box.onInset=onInset;
-    const report=h=>{
-      const v=Math.round(h);
-      if(v<=0 || Math.abs(v-box.sent)<1)return;
-      box.sent=v;if(box.onInset)box.onInset(v);
+    box.side=side;
+    const report=(b,r)=>{
+      const vb=Math.max(0,Math.round(b||0)),vr=Math.max(0,Math.round(r||0));
+      if(vb===box.sentB && vr===box.sentR)return;
+      box.sentB=vb;box.sentR=vr;if(box.onInset)box.onInset(vb,vr);
     };
+    React.useLayoutEffect(()=>{
+      clearTimeout(box.timer);
+      box.burst=false;box.natural=0;box.delta=0;
+      if(side){
+        height.stopAnimation();fade.setValue(1);setMoving(false);report(0,sideW);
+      }
+      return ()=>clearTimeout(box.timer);
+    },[side,sideW]);
     // 换子页面：先把容器固定在旧高度，新内容量出高度后再过渡过去。
-    if(box.page!==page){
+    if(!side && box.page!==page){
       box.page=page;
       if(box.natural>0){
         if(!moving)height.setValue(box.natural-PAD);
         fade.setValue(0);
         if(!moving)setMoving(true);
       }
-    }
-    React.useEffect(()=>()=>clearTimeout(box.timer),[]);
+    }else if(side){box.page=page;}
     const expect=React.useCallback(delta=>{
+      if(box.side)return;
       if(!box.burst){box.burst=true;box.base=box.natural;box.delta=0;}
-      box.delta+=delta;report(box.base+box.delta);
+      box.delta+=delta;report(box.base+box.delta,0);
     },[]);
     function onPanel(e){
-      if(moving)return;
+      if(box.side!==side || moving)return;
+      if(side){report(0,sideW);return;}
+      const first=!box.natural;
       box.natural=e.nativeEvent.layout.height;
       clearTimeout(box.timer);
-      box.timer=setTimeout(()=>{box.burst=false;report(box.natural);},80);
+      if(first){report(box.natural,0);return;}
+      box.timer=setTimeout(()=>{
+        if(!box.side){box.burst=false;report(box.natural,0);}
+      },80);
     }
     function onInner(e){
-      if(!moving)return;
+      if(!moving || box.side)return;
       const h=e.nativeEvent.layout.height;
-      report(h+PAD);
+      report(h+PAD,0);
       RN.Animated.timing(height,{toValue:h,duration:MOVE,easing:ease,useNativeDriver:false}).start(({finished})=>{
-        if(finished){box.natural=h+PAD;setMoving(false);}
+        if(finished && !box.side){box.natural=h+PAD;setMoving(false);}
       });
       RN.Animated.timing(fade,{toValue:1,duration:200,easing:ease,useNativeDriver:true}).start();
     }
-    return el(RN.Modal,{visible:true,transparent:true,statusBarTranslucent:true,animationType:'slide',onRequestClose:onBack||onClose},
-      el(RN.View,{style:{flex:1,justifyContent:'flex-end'}},
-        el(RN.TouchableWithoutFeedback,{accessible:false,onPress:onClose},el(RN.View,{style:RN.StyleSheet.absoluteFill})),
-        el(RN.View,{onLayout:onPanel,style:{backgroundColor:ui.surface,borderTopLeftRadius:14,borderTopRightRadius:14,paddingBottom:PAD,elevation:16}},
-          el(RN.Animated.View,{style:moving?{height,overflow:'hidden'}:null},
-            el(RN.Animated.View,{onLayout:onInner,style:[moving?{position:'absolute',left:0,right:0,top:0}:null,{opacity:fade}]},
-              el(Expect.Provider,{value:expect},children))))));
+    // 两种方向复用同一个 Modal 和内容树，保留输入焦点、未保存的数字与手动合页草稿。
+    const panelStyle=side
+      ?{width:sideW,height:'100%',borderLeftWidth:1,borderLeftColor:ui.line,paddingTop:12}
+      :{borderTopLeftRadius:14,borderTopRightRadius:14};
+    return el(RN.Modal,{visible:true,transparent:true,statusBarTranslucent:true,animationType:animation,onRequestClose:onBack||onClose},
+      el(RN.View,{style:{flex:1,flexDirection:side?'row':'column',justifyContent:'flex-end'}},
+        el(RN.TouchableWithoutFeedback,{accessible:false,onPress:onClose},el(RN.View,{style:side?{flex:1}:RN.StyleSheet.absoluteFill})),
+        el(RN.View,{onLayout:onPanel,style:[{backgroundColor:ui.surface,paddingBottom:PAD,elevation:16},panelStyle]},
+          el(RN.Animated.View,{style:side?{flex:1}:moving?{height,overflow:'hidden'}:null},
+            el(RN.Animated.View,{onLayout:onInner,style:side?{flex:1}:[moving?{position:'absolute',left:0,right:0,top:0}:null,{opacity:fade}]},
+              el(SideCtx.Provider,{value:side},el(Expect.Provider,{value:expect},children)))))));
   }
   function Page({title,onBack,onClose,footer,children}){
-    return el(RN.View,null,
+    const side=React.useContext(SideCtx);
+    const winH=useMetrics().height;
+    return el(RN.View,{style:side?{flex:1}:null},
       el(RN.View,{style:{flexDirection:'row',alignItems:'center',paddingLeft:onBack?4:18,paddingRight:4,minHeight:52}},
         onBack && el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:'返回',onPress:onBack,style:{width:44,height:48,alignItems:'center',justifyContent:'center'}},
           el(Icon,{name:'chevron-left',size:16,color:ui.ink})),
@@ -69,7 +93,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
         el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:'关闭',onPress:onClose,style:{width:48,height:48,alignItems:'center',justifyContent:'center'}},
           el(Icon,{name:'times',size:17,color:ui.muted}))),
       el(RN.ScrollView,{keyboardShouldPersistTaps:'handled',bounces:false,overScrollMode:'never',
-        style:{flexGrow:0,maxHeight:RN.Dimensions.get('window').height*0.68},contentContainerStyle:{paddingHorizontal:16,paddingBottom:6}},children),
+        style:side?{flex:1}:{flexGrow:0,maxHeight:winH*0.68},contentContainerStyle:{paddingHorizontal:16,paddingBottom:6}},children),
       footer||null);
   }
   // 展开收起的分组：高度和透明度一起过渡；内容高度变化（比如合页行数变了）也平滑过渡。
@@ -151,15 +175,19 @@ __d(function(global,require,_i,_a,module,exports,deps){
 
   function layoutOf(mode){return mode==='vertical'?'strip':mode.indexOf('spread')===0?'spread':'single';}
   function modeOf(layout,rtl){return layout==='strip'?'vertical':layout==='single'?(rtl?'rtl':'horizontal'):(rtl?'spread-rtl':'spread-ltr');}
-  function Settings({mode,background,cache,source,pairing,onMode,onBackground,onCache,onSource,onClose}){
-    const layout=layoutOf(mode),rtl=mode==='rtl'||mode==='spread-rtl';
+  function Settings({mode,background,cache,source,pairing,autoSpread,onAutoSpread,onMode,onBackground,onCache,onSource,onClose}){
+    const modeLayout=layoutOf(mode),rtl=mode==='rtl'||mode==='spread-rtl';
     return el(Page,{title:'阅读设置',onClose},
       el(Field,{label:'阅读模式'},
-        el(Segmented,{value:layout,onChange:next=>onMode(modeOf(next,rtl)),items:[['strip','条漫'],['single','单页'],['spread','双页']]})),
-      el(Reveal,{open:layout!=='strip'},
-        el(Field,{label:'翻页方向'},
-          el(Segmented,{value:rtl,onChange:next=>layout!=='strip' && onMode(modeOf(layout,next)),items:[[false,'从左往右'],[true,'从右往左（日漫）']]}))),
-      el(Reveal,{open:layout==='spread' && !!pairing},pairing && el(Pairing,pairing)),
+        el(Segmented,{value:modeLayout,onChange:next=>onMode(modeOf(next,rtl)),items:[['strip','条漫'],['single','单页'],['spread','双页']]})),
+      el(Reveal,{open:modeLayout!=='strip'},
+        el(RN.View,null,
+          el(Field,{label:'翻页方向'},
+            el(Segmented,{value:rtl,onChange:next=>modeLayout!=='strip' && onMode(modeOf(modeLayout,next)),items:[[false,'从左往右'],[true,'从右往左（日漫）']]})),
+          typeof onAutoSpread==='function' && el(RN.View,{style:{marginBottom:6,paddingHorizontal:12,borderRadius:12,backgroundColor:ui.group}},
+            el(Toggle,{first:true,title:'横屏自动双页',value:!!autoSpread,onChange:onAutoSpread,
+              hint:'横屏时自动切换为双页，竖屏切回单页'})))),
+      el(Reveal,{open:modeLayout==='spread' && !!pairing},pairing && el(Pairing,pairing)),
       el(Field,{label:'背景'},
         el(Segmented,{value:background,onChange:onBackground,items:[['black','黑色'],['gray','深灰'],['white','白色']]})),
       el(RN.View,{style:{height:4}}),
@@ -175,13 +203,101 @@ __d(function(global,require,_i,_a,module,exports,deps){
       el(RN.Switch,{value,disabled:!!disabled,onValueChange:onChange,accessibilityLabel:title,
         trackColor:{false:ui.line,true:'#8a4a12'},thumbColor:value?ui.accent:'#d0d0d0'}));
   }
-  // 双页配对：两页拼错了就错开一页，开关以当前画面为准，开了再关回到原样。
-  function Pairing({shift,coverSingle,onShift,onCover}){
+  // 双页配对：两页拼错了就错开一页，开关以当前画面为准，开了再关回到原样；或进入手动合页自由指定。
+  function Pairing({shift,coverSingle,customCount,onShift,onCover,onCustomPairs}){
     const can=!shift || shift.can!==false,on=can && !!(shift && shift.on);
+    const hint=can?'左右两页拼错了就打开，只改本话':shift && shift.custom?'当前画面已是手动合页，可在手动合页中调整或删除':shift && shift.wide?'横版跨页图本身就单独显示':'前后都是跨页图，没有可以配对的页';
     return el(RN.View,{style:{marginBottom:6,paddingHorizontal:12,borderRadius:12,backgroundColor:ui.group}},
-      el(Toggle,{first:true,title:'错开一页',value:on,disabled:!can,onChange:onShift,
-        hint:can?'左右两页拼错了就打开，只改本话':shift && shift.wide?'横版跨页图本身就单独显示':'前后都是跨页图，没有可以配对的页'}),
-      el(Toggle,{title:'封面单独显示',value:coverSingle,onChange:onCover,hint:'所有章节默认让第 1 页单独显示'}));
+      el(Toggle,{first:true,title:'错开一页',value:on,disabled:!can,onChange:onShift,hint}),
+      el(Toggle,{title:'封面单独显示',value:coverSingle,onChange:onCover,hint:'所有章节默认让第 1 页单独显示'}),
+      typeof onCustomPairs==='function' && el(Row,{label:'手动合页',value:customCount?'已设 '+customCount+' 组':'封面+封底 / 任意两页',onPress:onCustomPairs}));
+  }
+  function CustomPairs({count,currentPage,rtl,pairs,onChange,onJump,onBack,onClose}){
+    const total=Math.max(1,Number(count)||1);
+    const cur=Math.max(0,Math.min(total-1,Math.floor(Number(currentPage)||0)));
+    const defL=rtl?Math.min(total-1,cur+1):cur,defR=rtl?cur:Math.min(total-1,cur+1);
+    const [leftDraft,setLeftDraft]=React.useState(String((defL===defR?total-1:defL)+1));
+    const [rightDraft,setRightDraft]=React.useState(String((defL===defR?0:defR)+1));
+    const parsePage=text=>{
+      const clean=String(text).replace(/[０-９]/g,c=>String(c.charCodeAt(0)-65296));
+      if(!/^\d+$/.test(clean))return null;
+      const n=Number(clean);
+      return n>=1 && n<=total?n-1:null;
+    };
+    const lIdx=parsePage(leftDraft),rIdx=parsePage(rightDraft);
+    const canAdd=total>=2 && lIdx!==null && rIdx!==null && lIdx!==rIdx;
+    const coverLeft=rtl?total-1:0,coverRight=rtl?0:total-1;
+    const upsertPair=(a,b)=>{
+      const cleaned=(pairs||[]).filter(p=>Array.isArray(p) && p.length===2 && p[0]!==a && p[1]!==a && p[0]!==b && p[1]!==b);
+      cleaned.push([a,b]);
+      onChange(cleaned,a);
+    };
+    const stepPage=(setter,val,delta)=>{
+      const curNum=parsePage(val);
+      const next=curNum===null?0:Math.max(0,Math.min(total-1,curNum+delta));
+      setter(String(next+1));
+    };
+    function picker(title,draft,setter){
+      const idx=parsePage(draft);
+      const chip=(label,target)=>el(RN.TouchableOpacity,{accessibilityRole:'button',onPress:()=>setter(String(target+1)),
+        style:{paddingHorizontal:8,paddingVertical:4,borderRadius:6,backgroundColor:idx===target?'rgba(255,160,0,0.2)':ui.raised,borderWidth:RN.StyleSheet.hairlineWidth,borderColor:idx===target?ui.accent:ui.line}},
+        el(RN.Text,{style:{color:idx===target?ui.accent:ui.muted,fontSize:11,fontWeight:'600'}},label));
+      return el(RN.View,{style:{flex:1,backgroundColor:ui.group,borderRadius:10,padding:10,alignItems:'center'}},
+        el(RN.Text,{style:{color:ui.muted,fontSize:12,fontWeight:'600',marginBottom:6}},title),
+        el(RN.View,{style:{flexDirection:'row',alignItems:'center',width:'100%',justifyContent:'center'}},
+          el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:title+'减一页',onPress:()=>stepPage(setter,draft,-1),
+            style:{width:34,height:36,borderRadius:8,backgroundColor:ui.raised,alignItems:'center',justifyContent:'center'}},
+            el(RN.Text,{style:{color:ui.ink,fontSize:18,fontWeight:'bold'}},'-')),
+          el(RN.TextInput,{accessibilityLabel:title+'页码',value:draft,onChangeText:v=>setter(String(v).replace(/[０-９]/g,c=>String(c.charCodeAt(0)-65296))),
+            keyboardType:'number-pad',selectTextOnFocus:true,returnKeyType:'done',underlineColorAndroid:'transparent',
+            style:{flex:1,minWidth:44,maxWidth:72,height:36,marginHorizontal:6,borderRadius:8,backgroundColor:ui.raised,color:ui.ink,fontSize:16,fontWeight:'bold',textAlign:'center',paddingVertical:0}}),
+          el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:title+'加一页',onPress:()=>stepPage(setter,draft,1),
+            style:{width:34,height:36,borderRadius:8,backgroundColor:ui.raised,alignItems:'center',justifyContent:'center'}},
+            el(RN.Text,{style:{color:ui.ink,fontSize:18,fontWeight:'bold'}},'+'))),
+        el(RN.View,{style:{flexDirection:'row',marginTop:8,justifyContent:'center'}},
+          chip('当前',cur),el(RN.View,{style:{width:6}}),chip('封面',0),el(RN.View,{style:{width:6}}),chip('末页',total-1)));
+    }
+    return el(Page,{title:'手动合页',onBack,onClose},
+      el(RN.Text,{style:{color:ui.muted,fontSize:12,marginBottom:10,lineHeight:18}},
+        '任意指定两页拼成同一跨页，按你设定的「左页 | 右页」顺序显示，只对当前话生效（共 '+total+' 页）。'),
+      el(RN.TouchableOpacity,{accessibilityRole:'button',disabled:total<2,onPress:()=>{setLeftDraft(String(coverLeft+1));setRightDraft(String(coverRight+1));upsertPair(coverLeft,coverRight);},
+        style:{flexDirection:'row',alignItems:'center',backgroundColor:ui.group,borderRadius:12,paddingHorizontal:14,paddingVertical:12,marginBottom:12,borderWidth:RN.StyleSheet.hairlineWidth,borderColor:ui.accent,opacity:total<2?0.45:1}},
+        el(RN.View,{style:{flex:1,marginRight:8}},
+          el(RN.Text,{style:{color:ui.ink,fontSize:14,fontWeight:'bold'}},'封面 + 封底合页'),
+          el(RN.Text,{style:{color:ui.muted,fontSize:12,marginTop:2}},'左 第 '+(coverLeft+1)+' 页  ｜  右 第 '+(coverRight+1)+' 页（单行本连图适用）')),
+        el(RN.View,{style:{paddingHorizontal:10,paddingVertical:6,borderRadius:8,backgroundColor:'rgba(255,160,0,0.18)'}},
+          el(RN.Text,{style:{color:ui.accent,fontSize:12,fontWeight:'bold'}},'一键拼接'))),
+      el(RN.Text,{style:{color:ui.ink,fontSize:13,fontWeight:'600',marginBottom:8}},'自由选择两页'),
+      el(RN.View,{style:{flexDirection:'row',alignItems:'center'}},
+        picker('左页',leftDraft,setLeftDraft),
+        el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:'互换左右页',onPress:()=>{setLeftDraft(rightDraft);setRightDraft(leftDraft);},
+          style:{width:36,height:36,marginHorizontal:6,borderRadius:18,backgroundColor:ui.raised,alignItems:'center',justifyContent:'center'}},
+          el(Icon,{name:'exchange-alt',size:14,color:ui.accent})),
+        picker('右页',rightDraft,setRightDraft)),
+      el(RN.TouchableOpacity,{accessibilityRole:'button',disabled:!canAdd,onPress:()=>upsertPair(lIdx,rIdx),
+        style:{marginTop:10,minHeight:42,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:ui.accent,opacity:canAdd?1:0.4}},
+        el(RN.Text,{style:{color:'#1a1a1a',fontSize:14,fontWeight:'bold'}},
+          canAdd?'拼接为合页（左 第 '+(lIdx+1)+' 页 ｜ 右 第 '+(rIdx+1)+' 页）':'请选择两张不同的有效页码（1～'+total+'）')),
+      el(RN.View,{style:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:6}},
+        el(RN.Text,{style:{color:ui.ink,fontSize:13,fontWeight:'600'}},'已设合页（'+(pairs?pairs.length:0)+'）'),
+        pairs && pairs.length>0 && el(RN.TouchableOpacity,{accessibilityRole:'button',onPress:()=>onChange([],cur)},
+          el(RN.Text,{style:{color:'#ff6b6b',fontSize:12,fontWeight:'600',paddingVertical:4,paddingHorizontal:6}},'清空全部'))),
+      (!pairs || !pairs.length) && el(RN.Text,{style:{color:ui.muted,fontSize:12,paddingVertical:10}},'暂无手动合页'),
+      (pairs||[]).map((p,idx)=>el(RN.View,{key:p[0]+'-'+p[1]+'-'+idx,
+        style:{flexDirection:'row',alignItems:'center',backgroundColor:ui.group,borderRadius:10,paddingHorizontal:12,paddingVertical:8,marginBottom:6}},
+        el(RN.TouchableOpacity,{accessibilityRole:'button',style:{flex:1,paddingVertical:4},onPress:()=>onJump(p[0])},
+          el(RN.Text,{style:{color:ui.ink,fontSize:14,fontWeight:'600'}},'左 第 '+(p[0]+1)+' 页  +  右 第 '+(p[1]+1)+' 页'),
+          el(RN.Text,{style:{color:ui.muted,fontSize:11,marginTop:2}},'点击跳转到这一组预览')),
+        el(RN.TouchableOpacity,{accessibilityRole:'button',onPress:()=>{
+          const next=pairs.map((row,j)=>j===idx?[row[1],row[0]]:row);
+          onChange(next,p[1]);
+        },style:{paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:ui.raised,marginRight:6}},
+          el(RN.Text,{style:{color:ui.ink,fontSize:12}},'对调')),
+        el(RN.TouchableOpacity,{accessibilityRole:'button',onPress:()=>{
+          const next=pairs.filter((_,j)=>j!==idx);
+          onChange(next,cur);
+        },style:{paddingHorizontal:10,paddingVertical:6,borderRadius:7,backgroundColor:'rgba(255,95,87,0.16)'}},
+          el(RN.Text,{style:{color:'#ff6b6b',fontSize:12}},'删除')))));
   }
 
   function Quantity({title,unit,min,max,initial,onValue}){
@@ -232,5 +348,5 @@ __d(function(global,require,_i,_a,module,exports,deps){
           selected && el(Icon,{name:'check',size:15,color:ui.accent}));
       }));
   }
-  Object.assign(exports,{valid,validCache,defaults,ui,Sheet,Settings,Interval,Cache,Source});
-},2183,[55,2,729,810]);
+  Object.assign(exports,{valid,validCache,defaults,ui,Sheet,Settings,Interval,Cache,Source,CustomPairs});
+},2183,[55,2,729,810,2186]);
