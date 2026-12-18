@@ -15,6 +15,8 @@ function installLayout(options) {
   const wide = new Set();
   const chapters = {prev: options.prev || null, next: options.next || null};
   let reduceMotion = !!options.reduceMotion, chromeShown = false;
+  // 点按翻页：设置里关掉后，点按左右区域不再翻页（条漫不再滚一屏），只剩滑动。
+  let tapTurn = options.tapTurn !== false;
   let W = window.innerWidth || 360, H = window.innerHeight || 640;
   let units = [], unitOf = [];
   let pos = 0, unit = 0, goal = 0, anim = 0, spring = null;
@@ -1258,6 +1260,8 @@ function installLayout(options) {
       send('jm2Menu');
       return;
     }
+    // 关掉点按翻页后，左右区域的单击什么也不做，菜单仍然点中间打开。
+    if (!tapTurn) { restore(g); return; }
     if (kind() === 'strip') { scrollStrip(zone); return; }
     resetZoom();
     turnPaged(zone * dir(), g.moving ? g.base : null);
@@ -1346,6 +1350,7 @@ function installLayout(options) {
     setChrome(shown) { chromeShown = !!shown; },
     setBackground(hex) { if (/^#[0-9a-f]{6}$/i.test(hex)) applyBackground(hex); },
     setReduceMotion(value) { reduceMotion = !!value; },
+    setTapTurn(value) { tapTurn = value !== false; },
     setInset: setInset,
     suspend: suspend, resume: resume, zipPage: zipPage
   };

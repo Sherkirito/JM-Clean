@@ -79,9 +79,11 @@ __d(function(g, r, i, a, m, e, d) {
                         isLogoutVisible: !1,
                         isBulletinVisible: !1,
                         isDarkModeVisible: !1,
+                        isTapTurnVisible: !1,
                         isAdShow: !1,
                         currentShunt: 1,
                         currentDarkMode: "0",
+                        currentTapTurn: "1",
                         exchange_link: [],
                         bulletin: (0, L.lang)("加載中...")
                     }, _0x42069a.getAdData = function(_0x3f63e7) {
@@ -165,6 +167,22 @@ __d(function(g, r, i, a, m, e, d) {
                                 darkMode: _0x3e04a0
                             }, _0x3e04a0);
                         });
+                    }, _0x42069a.getTapTurn = function() {
+                        h.AsyncStorage.getItem("jm2clean.reader.tapTurn").then(function(_0x2b91f4) {
+                            _0x42069a._isMounted && _0x42069a.setState({
+                                currentTapTurn: "0" === _0x2b91f4 ? "0" : "1"
+                            });
+                        });
+                    }, _0x42069a.confirmTapTurn = function(_0x17c4ae) {
+                        var _0x2f6d18 = "1" === String(_0x17c4ae) ? "1" : "0";
+                        _0x42069a._isMounted && _0x42069a.setState({
+                            currentTapTurn: _0x2f6d18,
+                            isTapTurnVisible: !1
+                        });
+                        h.ToastAndroid.show("1" === _0x2f6d18 ? "点按翻页已开启" : "点按翻页已关闭，只剩滑动翻页", h.ToastAndroid.SHORT);
+                        h.AsyncStorage.setItem("jm2clean.reader.tapTurn", _0x2f6d18).catch(function() {
+                            _0x42069a._isMounted && h.ToastAndroid.show("本次设置已生效，本机保存失败", h.ToastAndroid.SHORT);
+                        });
                     }, _0x42069a.confirmLogout = function() {
                         var _0x1c2524 = _0x42069a.props, _0x1e6ec1 = _0x1c2524.logout, _0x5ed50b = _0x1c2524.setMemberInfo;
                         _0x1e6ec1(R.API_MEMBER_LOOUT, {}, !0), _0x42069a.removeAccount(_0x42069a.props.onRefresh()), 
@@ -207,7 +225,7 @@ __d(function(g, r, i, a, m, e, d) {
         return (0, s.default)(_0x1e78ef, [ {
             key: "componentDidMount",
             value: function() {
-                this._isMounted = !0, this.getShunt(), this.getAdData({
+                this._isMounted = !0, this.getShunt(), this.getTapTurn(), this.getAdData({
                     type: "link",
                     group: "exchange_link",
                     v: g.ad_cache_version
@@ -228,7 +246,7 @@ __d(function(g, r, i, a, m, e, d) {
             key: "render",
             value: function() {
                 var _0x1a5687 = this, _0x586c36 = this.state, _0x5568ea = _0x586c36.isShuntVisible, _0x41f110 = _0x586c36.isLogoutVisible, _0x5cde91 = _0x586c36.isBulletinVisible, _0x1329e2 = (_0x586c36.isAdShow, 
-                _0x586c36.isDarkModeVisible), _0x582cbd = Array.isArray(_0x586c36.exchange_link)?_0x586c36.exchange_link.filter(item=>item && typeof item.link==="string"):[], _0x25532a = _0x586c36.bulletin, _0x5e115e = this.props, _0x116a69 = _0x5e115e.Member, _0x25c28e = _0x5e115e.Setting, _0x137a14 = Array.isArray(_0x25c28e.info.app_shunts) ? _0x25c28e.info.app_shunts.filter(item=>item && item.key!=null && typeof item.title==="string") : [], _0x2d0bb0 = _0x116a69.isLogin, _0x434c91 = [ {
+                _0x586c36.isDarkModeVisible), _0x5f1d21 = _0x586c36.isTapTurnVisible, _0x582cbd = Array.isArray(_0x586c36.exchange_link)?_0x586c36.exchange_link.filter(item=>item && typeof item.link==="string"):[], _0x25532a = _0x586c36.bulletin, _0x5e115e = this.props, _0x116a69 = _0x5e115e.Member, _0x25c28e = _0x5e115e.Setting, _0x137a14 = Array.isArray(_0x25c28e.info.app_shunts) ? _0x25c28e.info.app_shunts.filter(item=>item && item.key!=null && typeof item.title==="string") : [], _0x2d0bb0 = _0x116a69.isLogin, _0x434c91 = [ {
                     title: (0, L.lang)("查看進版文章"),
                     onPress: function() {
                         _0x1a5687.toggleModal("isBulletinVisible");
@@ -302,6 +320,21 @@ __d(function(g, r, i, a, m, e, d) {
                         return _0x1a5687.toggleModal("isDarkModeVisible");
                     },
                     confirmCallback: this.confirmDarkMode
+                }), p.default.createElement(b.default, {
+                    title: "点按翻页",
+                    currentValue: "" + this.state.currentTapTurn,
+                    isModalVisible: _0x5f1d21,
+                    options: [ {
+                        key: "1",
+                        title: (0, L.lang)("开启")
+                    }, {
+                        key: "0",
+                        title: (0, L.lang)("关闭")
+                    } ],
+                    toggleModal: function() {
+                        return _0x1a5687.toggleModal("isTapTurnVisible");
+                    },
+                    confirmCallback: this.confirmTapTurn
                 }), p.default.createElement(b.default, {
                     cancelText: "" + (0, L.lang)("沒事"),
                     isModalVisible: _0x41f110,
@@ -394,6 +427,13 @@ __d(function(g, r, i, a, m, e, d) {
                         _0x1a5687.toggleModal("isDarkModeVisible");
                     },
                     content: "0" === g.darkMode ? (0, L.lang)("關閉") : (0, L.lang)("開啟"),
+                    icon: !0
+                }), p.default.createElement(_0x3eafc7, {
+                    title: "点按翻页",
+                    onPress: function() {
+                        _0x1a5687.toggleModal("isTapTurnVisible");
+                    },
+                    content: "0" === _0x1a5687.state.currentTapTurn ? "关闭" : "开启",
                     icon: !0
                 })), p.default.createElement(h.View, {
                     style: B.settingRow

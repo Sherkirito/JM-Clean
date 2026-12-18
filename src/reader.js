@@ -11,6 +11,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
   const MODES=['vertical','horizontal','rtl','spread-ltr','spread-rtl'];
   const pref='jm2clean.reader.mode', autoPref='jm2clean.reader.autoSeconds', cachePref='jm2clean.reader.imageCounts';
   const backgroundPref='jm2clean.reader.background', coverPref='jm2clean.reader.coverSingle', autoSpreadPref='jm2clean.reader.autoSpread';
+  const tapPref='jm2clean.reader.tapTurn';
   const pairKey=id=>'jm2clean.reader.pairs.'+id, oldPairKey=id=>'jm2clean.reader.pairOffset.'+id, customPairKey=id=>'jm2clean.reader.customPairs.'+id;
   const backgrounds={black:'#000000',gray:'#2a2a2c',white:'#ffffff'};
   const engine=__READER_LAYOUT__;
@@ -27,7 +28,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       this.state={chapter:null,error:null,webError:null,source:null,session:0,positioned:false,
         mode:'vertical',page:0,end:0,pages:[0],custom:false,wide:[],chrome:false,sheet:null,panel:null,
         autoSeconds:8,autoRunning:false,autoSpread:false,cache:sheets.defaults,background:'black',coverSingle:false,singles:[],customPairs:[],shift:null,
-        shunt:1,express:'off',needsPassword:false,password:''};
+        shunt:1,express:'off',needsPassword:false,password:'',tapTurn:true};
       this.chromeAnim=new RN.Animated.Value(0);
       this.pillAnim=new RN.Animated.Value(0);
       this.pillTimer=0;
@@ -87,7 +88,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         this.dismissPanel();
       });
       this.offLayout=typeof layout.subscribe==='function'?layout.subscribe(m=>this.onLayoutChange(m)):null;
-      RN.AsyncStorage.multiGet([pref,'shunt',autoPref,cachePref,backgroundPref,coverPref,autoSpreadPref]).then(pairs=>{
+      RN.AsyncStorage.multiGet([pref,'shunt',autoPref,cachePref,backgroundPref,coverPref,autoSpreadPref,tapPref]).then(pairs=>{
         if(!this.active)return;
         const value=key=>(pairs.find(p=>p[0]===key)||[])[1];
         let cache;try{cache=JSON.parse(value(cachePref));}catch(_){}
@@ -98,7 +99,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         const mode=this.resolveAutoMode(savedMode,m,autoSpread);
         this.setState({mode,autoSpread,shunt:parseInt(value('shunt'),10)||1,
           autoSeconds:sheets.valid(seconds)?seconds:8,cache:sheets.validCache(cache)?cache:sheets.defaults,
-          background:backgrounds[background]?background:'black',coverSingle:value(coverPref)==='1'},()=>this.fetchChapter());
+          background:backgrounds[background]?background:'black',coverSingle:value(coverPref)==='1',tapTurn:value(tapPref)!=='0'},()=>this.fetchChapter());
       }).catch(()=>{if(this.active)this.fetchChapter();});
       if(keys && keys.onKeyUpListener)keys.onKeyUpListener(event=>{
         if(!this.active || this.state.panel || this.state.sheet || !this.props.navigation.isFocused())return;
@@ -225,7 +226,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       const around=this.neighbours(s.chapter),title=item=>item?{title:lang(chapterTitle(item,around.series.indexOf(item)))}:null;
       const options={session,count:s.chapter.images.length,mode:s.mode,initial,cache:s.cache,offline:!!this.archive,
         singles:s.singles,defaultSingles:this.defaultSingles(),customPairs:s.customPairs,background:backgrounds[s.background],
-        prev:title(around.prev),next:title(around.next),reduceMotion:!!this.reduceMotion};
+        prev:title(around.prev),next:title(around.next),reduceMotion:!!this.reduceMotion,tapTurn:s.tapTurn};
       this.injected=protect+'\n;('+engine+')('+JSON.stringify(options)+');true;';
       this.bootMode=options.mode;
       this.mounted=false;this.insetSent=[0,0];this.shiftAnchor=null;this.loadStarted=this.archive?0:Date.now();
@@ -244,6 +245,13 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       this.setImmersive(true);
       if(this.state.source && this.state.session===this.session && !this.mounted)this.watchLoad(this.session);
       this.inject('jm2Pager.resume()');
+      // 在设置页改过“点按翻页”后回到阅读页立即生效，不用重开章节。
+      RN.AsyncStorage.getItem(tapPref).then(value=>{
+        const on=value!=='0';
+        if(!this.active || on===this.state.tapTurn)return;
+        this.setState({tapTurn:on});
+        this.inject('jm2Pager.setTapTurn('+on+')');
+      },()=>{});
     }
     failWeb(session,text,localFailure) {
       if(!this.active || session!==this.session)return;
