@@ -415,6 +415,28 @@ async function samePixels(page, n, plain) {
     }
     console.log('PASS 条漫定位、点按滚屏、加载补偿');
 
+    // 5b. 关闭“点按翻页”后：条漫左右点按不滚屏，中间仍然开关菜单，运行时打开可恢复。
+    {
+      const specs = Array.from({length: 10}, (_, n) => ({n, w: 300, h: n % 2 ? 900 : 450}));
+      const r = await openReader(browser, {count: 10, specs, options: {mode: 'vertical', initial: 5, tapTurn: false}, delay: 60});
+      const page = r.page;
+      const top = () => page.evaluate(() => document.getElementById('jm2-scroll').scrollTop);
+      await shownAt(page, 5);
+      await page.waitForTimeout(500);
+      const before = await top();
+      await tapAt(page, 0.9); await page.waitForTimeout(450);
+      assert.equal(await top(), before, '关掉后右侧点按不滚屏');
+      await tapAt(page, 0.1); await page.waitForTimeout(450);
+      assert.equal(await top(), before, '关掉后左侧点按不滚屏');
+      await tapAt(page, 0.5); await page.waitForTimeout(50);
+      assert(await last(page, 'jm2Menu'), '关掉后中间点按仍然开关菜单');
+      await page.evaluate(() => jm2Pager.setTapTurn(true));
+      await tapAt(page, 0.9); await page.waitForTimeout(450);
+      assert(await top() > before, '运行时重新打开后点按恢复滚屏');
+      await r.context.close();
+    }
+    console.log('PASS 关闭点按翻页后条漫左右点按不滚屏、中间点按照旧');
+
     // 6. 章节过渡页与自动翻页。
     {
       const r = await openReader(browser, {count: 3, options: {mode: 'horizontal', next: {title: '第 2 话'}, prev: {title: '第 0 话'}}});
