@@ -10,10 +10,12 @@ __d(function (global, require, _i, _a, module, exports, deps) {
   const el=React.createElement;
   const MODES=['vertical','horizontal','rtl','spread-ltr','spread-rtl'];
   const pref='jm2clean.reader.mode', autoPref='jm2clean.reader.autoSeconds', cachePref='jm2clean.reader.imageCounts';
+  const stripDirection='jm2clean.reader.stripRTL';
   const backgroundPref='jm2clean.reader.background', coverPref='jm2clean.reader.coverSingle', autoSpreadPref='jm2clean.reader.autoSpread';
-  const tapPref='jm2clean.reader.tapTurn';
+  const preferences=require(deps[20]);
   const pairKey=id=>'jm2clean.reader.pairs.'+id, oldPairKey=id=>'jm2clean.reader.pairOffset.'+id, customPairKey=id=>'jm2clean.reader.customPairs.'+id;
   const backgrounds={black:'#000000',gray:'#2a2a2c',white:'#ffffff'};
+  const singlePage=mode=>mode==='horizontal' || mode==='rtl';
   const engine=__READER_LAYOUT__;
   const protect=__READER_PROTECTION__;
   function chapterTitle(item,index){
@@ -21,14 +23,31 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     return '第 '+episode+' 话'+(name?' '+name:'');
   }
   function sameList(a,b){return a.length===b.length && a.every((v,i)=>v===b[i]);}
+  async function readPairs(id){
+    const keys=[pairKey(id),oldPairKey(id),customPairKey(id)];
+    const values=new Map(await RN.AsyncStorage.multiGet(keys));
+    // 缺键是 null。旧桥在读取失败时可能返回 undefined，不能用空配置覆盖已有合页。
+    const [current,legacy,custom]=keys.map(key=>values.get(key));
+    if(current===undefined || legacy===undefined || custom===undefined)return null;
+    let list=null,customList=[];
+    try{list=JSON.parse(current);}catch(_){}
+    try{
+      const parsed=JSON.parse(custom);
+      if(Array.isArray(parsed))customList=parsed.filter(p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[1]>=0);
+    }catch(_){}
+    const singles=Array.isArray(list)?list.filter(n=>Number.isInteger(n) && n>=0):legacy==='1'?[0]:legacy==='0'?[]:null;
+    return {singles,customPairs:customList};
+  }
 
   class Reader extends React.Component {
     constructor(props) {
       super(props);
+      // 从打开阅读器起固定进度会话。切章或重载 WebView 不能让重置前的迟到消息重新生效。
+      this.historySession=history.session();
       this.state={chapter:null,error:null,webError:null,source:null,session:0,positioned:false,
         mode:'vertical',page:0,end:0,pages:[0],custom:false,wide:[],chrome:false,sheet:null,panel:null,
         autoSeconds:8,autoRunning:false,autoSpread:false,cache:sheets.defaults,background:'black',coverSingle:false,singles:[],customPairs:[],shift:null,
-        shunt:1,express:'off',needsPassword:false,password:'',tapTurn:true};
+        shunt:1,express:'off',needsPassword:false,password:'',tapTurn:preferences.read().tap};
       this.chromeAnim=new RN.Animated.Value(0);
       this.pillAnim=new RN.Animated.Value(0);
       this.pillTimer=0;
@@ -67,7 +86,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       if(RN.AccessibilityInfo && RN.AccessibilityInfo.isReduceMotionEnabled)RN.AccessibilityInfo.isReduceMotionEnabled().then(value=>{
         this.reduceMotion=value;this.inject('jm2Pager.setReduceMotion('+!!value+')');
       }).catch(()=>{});
-      this.finish=()=>{history.flush();this.commitBook();if(this.opened)history.notify();};
+      this.finish=()=>{history.flush();this.commitBook();if(this.opened)history.notify(this.entry.id);};
       this.background=/^(inactive|background)$/.test(RN.AppState.currentState);
       this.onAppState=state=>{
         this.background=state!=='active';
@@ -88,7 +107,12 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         this.dismissPanel();
       });
       this.offLayout=typeof layout.subscribe==='function'?layout.subscribe(m=>this.onLayoutChange(m)):null;
-      RN.AsyncStorage.multiGet([pref,'shunt',autoPref,cachePref,backgroundPref,coverPref,autoSpreadPref,tapPref]).then(pairs=>{
+      this.offPreferences=preferences.subscribe(({tap})=>{
+        if(!this.active || this.lastTap===tap)return;
+        this.lastTap=tap;
+        this.setState({tapTurn:tap},()=>this.syncTap());
+      });
+      Promise.all([RN.AsyncStorage.multiGet([pref,'shunt',autoPref,cachePref,backgroundPref,coverPref,autoSpreadPref,stripDirection]),preferences.load()]).then(([pairs])=>{
         if(!this.active)return;
         const value=key=>(pairs.find(p=>p[0]===key)||[])[1];
         let cache;try{cache=JSON.parse(value(cachePref));}catch(_){}
@@ -96,17 +120,25 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         const m=readLayout(),savedMode=MODES.indexOf(value(pref))>=0?value(pref):'vertical';
         const autoSpread=value(autoSpreadPref)==='1'?true:value(autoSpreadPref)==='0'?false:!!m.isTablet;
         this.baseMode=savedMode;
+        this.stripRTL=value(stripDirection)==='1';
         const mode=this.resolveAutoMode(savedMode,m,autoSpread);
         this.setState({mode,autoSpread,shunt:parseInt(value('shunt'),10)||1,
           autoSeconds:sheets.valid(seconds)?seconds:8,cache:sheets.validCache(cache)?cache:sheets.defaults,
-          background:backgrounds[background]?background:'black',coverSingle:value(coverPref)==='1',tapTurn:value(tapPref)!=='0'},()=>this.fetchChapter());
+          background:backgrounds[background]?background:'black',coverSingle:value(coverPref)==='1',tapTurn:preferences.read().tap},()=>this.fetchChapter());
       }).catch(()=>{if(this.active)this.fetchChapter();});
       if(keys && keys.onKeyUpListener)keys.onKeyUpListener(event=>{
         if(!this.active || this.state.panel || this.state.sheet || !this.props.navigation.isFocused())return;
         if(event.keyCode===24 || event.keyCode===25)this.inject('jm2Pager.turn('+(event.keyCode===25?1:-1)+')');
       });
     }
+    shouldComponentUpdate(props,next) {
+      // 阅读器仍接收并保存进度。菜单关闭时，翻页只更新状态，打开菜单再用最新页码渲染。
+      if(this.props!==props || !next.positioned || !singlePage(next.mode) || next.chrome || next.sheet || next.panel)return true;
+      const changed=Object.keys(next).filter(key=>next[key]!==this.state[key]);
+      return !changed.length || changed.some(key=>!['page','end','pages','custom','wide','shift'].includes(key));
+    }
     componentDidUpdate(prev,previousState) {
+      if(singlePage(this.state.mode) && this.pillTimer)this.hidePill();
       if((previousState.sheet || previousState.panel) && !this.state.sheet && !this.state.panel)this.onInset(0,0);
       if(prev.route.params.id!==this.props.route.params.id || prev.route.params.offlineBook!==this.props.route.params.offlineBook)this.fetchChapter();
       else if(prev.account!==this.props.account && this.feed)this.feed.clearDrafts();
@@ -117,6 +149,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       }
     }
     componentWillUnmount() {
+      if(this.offPreferences)this.offPreferences();
       if(this.offLayout){this.offLayout();this.offLayout=null;}
       clearTimeout(this.pillTimer);this.pillTimer=0;
       this.setImmersive(false);
@@ -128,14 +161,20 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     setImmersive(on){
       if(local && typeof local.setImmersive==='function')local.setImmersive(!!on);
     }
+    syncImmersive(){
+      // 详情页转场和 WebView 首次布局可能让系统栏重新出现，挡住顶栏返回键。
+      if(this.active && !this.background && this.props.navigation.isFocused())this.setImmersive(true);
+    }
     hidePill(){
       clearTimeout(this.pillTimer);this.pillTimer=0;
       RN.Animated.timing(this.pillAnim,{toValue:0,duration:this.reduceMotion?0:140,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
     }
     flashPill(){
+      if(singlePage(this.state.mode))return;
       if(!this.active || !this.mounted || this.state.chrome || this.state.sheet || this.state.panel)return;
-      clearTimeout(this.pillTimer);
-      RN.Animated.timing(this.pillAnim,{toValue:1,duration:this.reduceMotion?0:120,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
+      // 连翻期间页码已经可见，只顺延消失时间，避免每页重启原生淡入。
+      if(this.pillTimer)clearTimeout(this.pillTimer);
+      else RN.Animated.timing(this.pillAnim,{toValue:1,duration:this.reduceMotion?0:120,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
       this.pillTimer=setTimeout(()=>{
         this.pillTimer=0;
         if(!this.active)return;
@@ -150,26 +189,35 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       if(this.feed){this.feed.dispose();this.feed=null;}
       this.commitBook();this.entry=null;this.lastSaved=null;this.opened=false;this.openPending=false;this.mounted=false;
       const generation=++this.sequence,params=this.props.route.params;
-      this.session++;clearTimeout(this.watch);this.hidePill();if(this.request)this.request.abort();
+      this.session++;this.pendingPage=null;this.loadStarted=0;
+      clearTimeout(this.watch);this.hidePill();if(this.request)this.request.abort();
       this.setChrome(false);
       this.setState({chapter:null,error:null,source:null,webError:null,page:0,end:0,pages:[0],custom:false,wide:[],positioned:false,sheet:null,panel:null,needsPassword:false,password:''});
       this.restartPending=params.restartChapter===String(params.id);
-      const saved=Promise.all([
-        this.restartPending?Promise.resolve(0):history.position(String(params.id)).catch(()=>null),
-        RN.AsyncStorage.multiGet([pairKey(params.id),oldPairKey(params.id),customPairKey(params.id)]).then(rows=>{
-          let list=null,customList=[];
-          try{list=JSON.parse(rows[0][1]);}catch(_){}
-          try{const parsed=JSON.parse(rows[2] && rows[2][1]);if(Array.isArray(parsed))customList=parsed.filter(p=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[1]>=0);}catch(_){}
-          const singles=Array.isArray(list)?list.filter(n=>Number.isInteger(n) && n>=0):(rows[1][1]==='1'?[0]:rows[1][1]==='0'?[]:null);
-          return {singles,customPairs:customList};
-        },()=>({singles:null,customPairs:[]}))
-      ]);
+      const position=this.restartPending?Promise.resolve(0):history.position(String(params.id)).catch(()=>null);
+      const saved=Promise.all([position,readPairs(params.id).catch(()=>null)]);
       if(params.offlineBook){this.openLocal(params,generation,saved,password);return;}
+      // 用户已点开这一话。本机进度先返回时，模板和章节资料并行加载，不访问相邻话。
+      let answered=false;
+      const host=global.api_host;
+      // 模板地址只依赖进度。合页配置照常在挂载前校验，不让存储等待占用首屏时间。
+      position.then(page=>{
+        if(answered || !this.active || this.background || generation!==this.sequence || !host || host!==global.api_host ||
+           !this.props.navigation.isFocused() || !Number.isInteger(page) || page<0 || !/^[1-9]\d*$/.test(String(params.id)))return;
+        const session=this.session,source=this.pageSource(host,page);
+        this.pendingPage={source,started:Date.now(),ready:false};
+        this.injected=protect+'\n;('+engine+')('+JSON.stringify({session,waiting:true})+');true;';
+        this.setState({source,session,page});
+      });
       const failed=reason=>{
+        answered=true;
+        if(!this.active || generation!==this.sequence)return;
         const missing=[404,410].includes(Number(reason && reason.status));
-        if(this.active && generation===this.sequence)this.setState({error:missing?this.missingChapter():'章节数据暂时无法读取'});
+        this.pendingPage=null;this.session++;clearTimeout(this.watch);
+        this.setState({source:null,error:missing?this.missingChapter():'章节数据暂时无法读取'});
       };
       this.request=client.fetchGet(api.API_COMBIC_CHAPTER,{id:params.id,skip:''},(reply,route)=>{
+        answered=true;
         if(!this.active || generation!==this.sequence)return;
         const data=reply && reply.data;
         if(reply && reply.code!=null && Number(reply.code)!==200)return failed({status:reply.code});
@@ -186,6 +234,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         const rows=(await local.refresh()).filter(r=>r.book===String(params.offlineBook)&&local.readable(r)).sort((a,b)=>a.episode-b.episode);
         const row=rows.find(r=>r.id===String(params.id));if(!row)throw Error('本地 ZIP 已移动、删除或尚未下载');
         const [position,pairInfo]=await saved;if(position==null)throw Error('暂时无法读取本机阅读进度');
+        if(!pairInfo)throw Error('暂时无法读取本机合页设置，请重试');
         if(row.state==='locked' && !password)throw Error('请输入来源提供的 ZIP 密码');
         const archive=await local.open(row.id,password);
         if(!this.active || generation!==this.sequence){local.call('close',archive.token).catch(()=>{});return;}
@@ -198,7 +247,11 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     }
     ready(generation,chapter,position,pairInfo){
       if(!this.active || generation!==this.sequence)return;
-      if(position==null){this.setState({error:'暂时无法读取本机阅读进度，请重试'});return;}
+      if(position==null || !pairInfo){
+        this.pendingPage=null;this.session++;
+        this.setState({source:null,error:position==null?'暂时无法读取本机阅读进度，请重试':'暂时无法读取本机合页设置，请重试'});
+        return;
+      }
       const singles=pairInfo && Array.isArray(pairInfo.singles)?pairInfo.singles:Array.isArray(pairInfo)?pairInfo:null;
       const customPairs=pairInfo && Array.isArray(pairInfo.customPairs)?pairInfo.customPairs.filter(p=>p[0]<chapter.images.length&&p[1]<chapter.images.length&&p[0]!==p[1]):[];
       this.customPairs=Array.isArray(singles);
@@ -209,30 +262,40 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       const entry=this.entry;
       if(!entry || !this.opened || this.openPending)return;
       this.openPending=true;
-      history.open(entry).catch(()=>{if(this.entry===entry)this.openPending=false;});
+      history.open(entry,this.historySession).catch(()=>{if(this.entry===entry)this.openPending=false;});
     }
     neighbours(chapter){
       const series=chapter && chapter.series || [],index=series.findIndex(row=>row && String(row.id)===String(chapter.id));
       return {prev:index>0?series[index-1]:null,next:index>=0 && index+1<series.length?series[index+1]:null,index,series};
     }
+    pageSource(host,initial){
+      const s=this.state;
+      const query={id:this.props.route.params.id,mode:'vertical',page:initial,app_img_shunt:s.shunt,express:s.express,v:global.ad_cache_version || 0};
+      const uri='https://'+host+'/chapter_view_template?'+Object.keys(query).map(k=>k+'='+encodeURIComponent(query[k])).join('&');
+      return {uri,headers:client.headers(String(Math.floor(Date.now()/1000)))};
+    }
     reload(initial) {
       if(!this.active || !this.state.chapter)return;
       this.pauseAuto();
-      const s=this.state,session=++this.session,stamp=String(Math.floor(Date.now()/1000));
+      const s=this.state;
       const host=this.chapterHost || global.api_host;
       if(!this.archive && !host){this.setState({webError:'线路尚未就绪'});return;}
-      const query={id:this.props.route.params.id,mode:'vertical',page:initial,app_img_shunt:s.shunt,express:s.express,v:global.ad_cache_version || 0};
-      const url='https://'+host+'/chapter_view_template?'+Object.keys(query).map(k=>k+'='+encodeURIComponent(query[k])).join('&');
+      const source=this.archive?{uri:this.archive.uri}:this.pageSource(host,initial);
+      // 接口切线、进度越界等情况要重建 WebView，不能把新参数交给旧模板。
+      const pending=this.pendingPage && this.pendingPage.source.uri===source.uri?this.pendingPage:null;
+      const session=pending?this.session:++this.session;
+      this.pendingPage=null;
       const around=this.neighbours(s.chapter),title=item=>item?{title:lang(chapterTitle(item,around.series.indexOf(item)))}:null;
       const options={session,count:s.chapter.images.length,mode:s.mode,initial,cache:s.cache,offline:!!this.archive,
         singles:s.singles,defaultSingles:this.defaultSingles(),customPairs:s.customPairs,background:backgrounds[s.background],
         prev:title(around.prev),next:title(around.next),reduceMotion:!!this.reduceMotion,tapTurn:s.tapTurn};
       this.injected=protect+'\n;('+engine+')('+JSON.stringify(options)+');true;';
       this.bootMode=options.mode;
-      this.mounted=false;this.insetSent=[0,0];this.shiftAnchor=null;this.loadStarted=this.archive?0:Date.now();
+      this.mounted=false;this.insetSent=[0,0];this.shiftAnchor=null;this.loadStarted=this.archive?0:pending?pending.started:Date.now();
       this.watchLoad(session);
-      this.setState({source:this.archive?{uri:this.archive.uri}:{uri:url,headers:client.headers(stamp)},session,webError:null,
+      this.setState({source:pending?pending.source:source,session,webError:null,
         page:initial,end:initial,pages:[initial],custom:false,positioned:false,sheet:null,panel:null});
+      if(pending && pending.ready && this.web)this.web.injectJavaScript(this.injected);
     }
     missingChapter(){return this.props.route.params.fromHistory?'章节已下架或不存在，本机观看记录已保留':'章节已下架或不存在';}
     watchLoad(session){
@@ -245,16 +308,17 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       this.setImmersive(true);
       if(this.state.source && this.state.session===this.session && !this.mounted)this.watchLoad(this.session);
       this.inject('jm2Pager.resume()');
-      // 在设置页改过“点按翻页”后回到阅读页立即生效，不用重开章节。
-      RN.AsyncStorage.getItem(tapPref).then(value=>{
-        const on=value!=='0';
-        if(!this.active || on===this.state.tapTurn)return;
-        this.setState({tapTurn:on});
-        this.inject('jm2Pager.setTapTurn('+on+')');
-      },()=>{});
+      this.syncTap();
+    }
+    syncTap(){
+      if(this.mounted)this.inject('jm2Pager.setTapTurn('+JSON.stringify(preferences.read().tap)+')');
     }
     failWeb(session,text,localFailure) {
       if(!this.active || session!==this.session)return;
+      // 先到的模板失败时，让章节接口按实际成功的线路正常启动一次。
+      if(this.pendingPage){
+        this.pendingPage=null;this.session++;clearTimeout(this.watch);this.setState({source:null});return;
+      }
       this.pauseAuto();this.hidePill();
       this.session++;this.mounted=false;
       if(this.loadStarted && !localFailure)health.record(this.chapterHost,'reader',false,Date.now()-this.loadStarted);
@@ -263,7 +327,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     // 进度：首张画面显示出来以后才写入本机记录。
     saveProgress(page){
       if(!this.entry || !Number.isInteger(page) || page<0 || page>=this.entry.total || !this.opened)return;
-      if(page!==this.lastSaved){this.lastSaved=page;history.save(this.entry.chapter,page);}
+      if(page!==this.lastSaved){this.lastSaved=page;history.save(this.entry.chapter,page,this.historySession,this.entry.id);}
     }
     onShown(page){
       if(!this.entry)return;
@@ -275,7 +339,8 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     }
     setChrome(shown){
       if(!!shown===this.state.chrome)return;
-      if(shown)this.hidePill();else this.setImmersive(true);
+      if(shown)this.hidePill();
+      this.syncImmersive();
       this.setState({chrome:!!shown});
       RN.Animated.timing(this.chromeAnim,{toValue:shown?1:0,duration:this.reduceMotion?0:170,easing:RN.Easing.out(RN.Easing.cubic),useNativeDriver:true}).start();
       this.inject('jm2Pager.setChrome('+!!shown+')');
@@ -343,12 +408,15 @@ __d(function (global, require, _i, _a, module, exports, deps) {
     }
     changeMode(mode){
       if(MODES.indexOf(mode)<0 || mode===this.state.mode)return;
+      // 条漫本身没有翻页方向，退出时沿用进入条漫前的方向，重开阅读器也保持一致。
+      if(mode==='vertical')this.stripRTL=this.state.mode==='rtl'||this.state.mode==='spread-rtl';
       const kind=v=>v==='vertical'?'strip':v.indexOf('spread')===0?'spread':'single';
       if(kind(mode)!==kind(this.state.mode))this.manualLandscape=mode==='vertical'?null:readLayout().isLandscape;
       this.baseMode=mode;
       this.setState({mode});
       this.sendMode(mode,false);
-      RN.AsyncStorage.setItem(pref,mode).catch(()=>RN.ToastAndroid.show('阅读方式已应用，本机保存失败',RN.ToastAndroid.SHORT));
+      const save=mode==='vertical'?RN.AsyncStorage.multiSet([[pref,mode],[stripDirection,this.stripRTL?'1':'0']]):RN.AsyncStorage.setItem(pref,mode);
+      save.catch(()=>RN.ToastAndroid.show('阅读方式已应用，本机保存失败',RN.ToastAndroid.SHORT));
     }
     changeBackground(name){
       if(!backgrounds[name])return;
@@ -413,6 +481,14 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       if(!this.active || session!==this.session)return;
       let msg;try{msg=JSON.parse(event.nativeEvent.data);}catch(_){return;}
       if(!msg || typeof msg!=='object' || msg.session!==session)return;
+      if(this.pendingPage){
+        if(msg.type==='jm2Template')this.pendingPage.ready=true;
+        return;
+      }
+      if(msg.type==='jm2Template'){
+        if(!this.mounted && this.web && this.state.chapter)this.web.injectJavaScript(this.injected);
+        return;
+      }
       if(this.archive && (msg.type==='jm2ZipPage'||msg.type==='jm2ZipDrop')){
         const {index,ticket}=msg;
         if(!Number.isInteger(index)||index<0||index>=this.archive.pages||!Number.isSafeInteger(ticket)||ticket<1)return;
@@ -427,6 +503,8 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         case 'jm2Mounted':
           if(this.mounted)return;
           this.mounted=true;clearTimeout(this.watch);
+          this.syncImmersive();
+          this.syncTap();
           // 加载期间旋转时，启动脚本仍持有旧模式。只补发当前会话最后一次选择。
           if((msg.mode || this.bootMode)!==this.state.mode)this.sendMode(this.state.mode,true);
           if(this.loadStarted)health.record(this.chapterHost,'reader',true,Date.now()-this.loadStarted);
@@ -479,7 +557,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       if(s.sheet==='settings'){
         const options=this.sourceOptions(),current=s.express==='on'?'express':s.shunt;
         const picked=options.find(o=>o[0]===current);
-        body=el(sheets.Settings,{mode:s.mode,background:s.background,cache:s.cache,autoSpread:s.autoSpread,
+        body=el(sheets.Settings,{tapTurn:s.tapTurn,onTapTurn:v=>preferences.set('tap',v),mode:s.mode,stripRTL:this.stripRTL,background:s.background,cache:s.cache,autoSpread:s.autoSpread,
           source:!chapter.offline && options.length?(picked?picked[1]:'默认'):null,
           pairing:{shift:s.shift,coverSingle:s.coverSingle,customCount:(s.customPairs||[]).length,onShift:()=>this.shiftPairs(),onCover:v=>this.toggleCover(v),onCustomPairs:()=>this.setState({sheet:'customPairs'})},
           onAutoSpread:v=>this.toggleAutoSpread(v),
@@ -527,8 +605,8 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       const pill=this.pillAnim;
       return el(RN.View,{style:{flex:1,backgroundColor}},
         el(RN.StatusBar,{hidden:true,translucent:true,barStyle:'light-content'}),
-        s.source && chapter && el(RN.View,{style:{flex:1},pointerEvents:s.positioned?'auto':'none',
-          importantForAccessibility:s.panel?'no-hide-descendants':'auto',accessibilityElementsHidden:!!s.panel},
+        s.source && el(RN.View,{style:{flex:1},pointerEvents:s.positioned?'auto':'none',
+          importantForAccessibility:s.panel||loading?'no-hide-descendants':'auto',accessibilityElementsHidden:!!s.panel||loading},
           el(WebView,{key:s.session,ref:view=>{this.web=view;},style:{flex:1,backgroundColor},containerStyle:{backgroundColor},
             source:waitingForAccess?undefined:s.source,cacheMode:this.archive?'LOAD_NO_CACHE':'LOAD_DEFAULT',
             allowFileAccess:!!this.archive,allowFileAccessFromFileURLs:false,allowUniversalAccessFromFileURLs:false,
@@ -547,7 +625,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
           el(RN.View,{style:{position:'absolute',top:0,left:0}},el(require(deps[14]).Controls,{ink:s.background==='white'?colors.main:'white'})),
           el(RN.ActivityIndicator,{color:colors.secondary,size:'large'}),
           el(RN.Text,{style:{color:s.background==='white'?'#555':'#9b9b9f',marginTop:14,fontSize:14}},s.page>0?'正在恢复到第 '+(s.page+1)+' 页':'正在加载')),
-        !loading && el(RN.Animated.View,{pointerEvents:'none',style:{position:'absolute',bottom:10,alignSelf:'center',opacity:pill,
+        !loading && !singlePage(s.mode) && el(RN.Animated.View,{pointerEvents:'none',style:{position:'absolute',bottom:10,alignSelf:'center',opacity:pill,
           backgroundColor:'rgba(0,0,0,0.55)',borderRadius:11,paddingHorizontal:10,paddingVertical:3}},
           el(RN.Text,{style:{color:'#e8e8ea',fontSize:12}},range+' / '+chapter.images.length)),
         !loading && el(RN.Animated.View,{pointerEvents:s.chrome?'box-none':'none',style:{position:'absolute',top:0,left:0,right:0,opacity:this.chromeAnim,transform:[{translateY:top}]}},
@@ -564,4 +642,4 @@ __d(function (global, require, _i, _a, module, exports, deps) {
   Object.defineProperty(exports,'__esModule',{value:true});
   exports.default=connect(state=>({Setting:state.Setting,album:state.Detail && state.Detail.detailList,
     account:state.Member && state.Member.isLogin && (state.Member.memberInfo||{}).username}),{setting:settingAction})(Reader);
-},2054,[55,2,410,650,648,1630,2061,2057,2100,2161,2158,729,2168,2165,2180,2183,2184,651,647,2186]);
+},2054,[55,2,410,650,648,1630,2061,2057,2100,2161,2158,729,2168,2165,2180,2183,2184,651,647,2186,2188]);

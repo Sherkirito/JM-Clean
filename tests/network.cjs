@@ -10,6 +10,16 @@ const app={api_host:'one.test',api_data:{Server:['one.test','two.test'],Setting:
 const samples=[],health={order:v=>v,record:(...args)=>samples.push(args),fallback:()=>{}};
 const api={API_COMBIC_PROMOTE:'https://upstream.test/promote',token:'fixture-key'},deps=[{version:'1.8.2'},api,md5,fakeCrypto,health],out={};
 let now=1000000;const requests=[];
+// 模拟底层请求一直没有终态事件，取消时又同步触发 onerror 的情况。
+const timers=new Map();
+let nextTimer=0;
+function setTimeout(fn,ms){const key=++nextTimer;timers.set(key,{fn,ms});return key;}
+function clearTimeout(key){timers.delete(key);}
+function expire(ms){
+  assert.equal(timers.size,1);
+  const [key,timer]=timers.entries().next().value;
+  assert.equal(timer.ms,ms);now+=ms;timers.delete(key);timer.fn();
+}
 class Transport {
   constructor(){this.headers={};requests.push(this);}
   open(method,url){this.method=method;this.url=url;}
@@ -18,7 +28,7 @@ class Transport {
   abort(){this.cancelled=true;}
   reply(status,data){this.status=status;this.responseText=JSON.stringify(data);this.onload();}
 }
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/network.js'),'utf8'),{Date:{now:()=>now},XMLHttpRequest:Transport,
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/network.js'),'utf8'),{Date:{now:()=>now},XMLHttpRequest:Transport,setTimeout,clearTimeout,
   __d(factory){factory(app,n=>deps[n],null,null,null,out,[0,1,2,3,4]);}});
 function cipher(data,stamp,key) {
   const c=createCipheriv('aes-256-ecb',Buffer.from(md5(stamp+key)),null);
@@ -53,11 +63,13 @@ Object.assign(health,lines);
 lines.configure({Server:['one.test','two.test','three.test','four.test'],Setting:['cfg.test']});
 for(const path of ['album','search']){
   client.fetchGet('https://one.test/'+path,{},collect,failed);
-  for(const host of ['one.test','two.test']){
+  // 首次失败后，下一次读请求仍尊重当前线路，但优先回退到已验证可用的线路。
+  for(const host of path==='album'?['one.test','two.test']:['one.test']){
     assert(latest().url.startsWith('https://'+host+'/'));assert.equal(latest().timeout,6000);
     now+=latest().timeout;latest().ontimeout();
   }
   assert(latest().url.startsWith('https://three.test/'));assert.equal(latest().timeout,6000);
+  assert.equal(requests.slice(-1)[0].method,'GET');
   latest().reply(200,{code:200,data:{content:[]}});
   assert.equal(app.api_host,path==='album'?'one.test':'three.test');
 }
@@ -67,3 +79,45 @@ now+=18000;latest().ontimeout();assert.equal(requests.length,count+1);
 client.fetchGet('https://three.test/album',{},collect,failed);
 latest().reply(404,{});assert.equal(requests.length,count+2);
 console.log('Network contracts, three-line retry budget and automatic switching passed');
+app.api_data.Setting=['cfg1.test','cfg2.test','cfg3.test'];app.setting_host='cfg1.test';
+client.fetchGet('https://upstream.test/setting',{},collect,failed);
+assert.equal(latest().timeout,4000);latest().reply(200,{code:200,data:{}});
+assert.equal(latest().url,'https://cfg2.test/setting');latest().reply(200,{code:503});
+assert.equal(latest().url,'https://cfg3.test/setting');latest().reply(200,{code:200,data:{img_host:'img.test'}});
+assert.equal(app.setting_host,'cfg3.test');assert.equal(app.api_host,'three.test');
+const beforeLogin=requests.length;
+client.fetchPost('https://upstream.test/login',{},collect,failed);latest().ontimeout();
+assert.equal(requests.length,beforeLogin+1);
+console.log('PASS 设置服务空响应和 503 切换，保留用户 API 线路，登录请求不重发');
+
+// 原生 XHR 没有按时发事件时，三次尝试共用 18 秒。旧的成功和失败通知都不能覆盖新请求。
+const hits=[],misses=[],chapter=()=>client.fetchGet(url,q,x=>hits.push(x),x=>misses.push(x));
+assert.equal(timers.size,0);
+const begin=requests.length;
+chapter();
+const stale=latest();
+stale.abort=function(){this.cancelled=true;this.onerror();};
+expire(3000);
+assert(stale.cancelled);
+const alt=latest();
+assert.notEqual(alt,stale);assert.notEqual(alt.url,stale.url);
+stale.reply(200,{data:{id:7,images:['old']}});stale.ontimeout();
+assert.equal(requests.length,begin+2);
+assert.equal(hits.length,0);
+alt.reply(200,{data:{id:7,images:['new']}});
+assert.equal(timers.size,0);
+assert.equal(hits.length,1);assert.equal(hits[0].data.images[0],'new');
+const never=requests.length;
+chapter();expire(3000);expire(5000);expire(10000);
+assert.equal(requests.length,never+3);assert.equal(misses.length,1);
+assert.equal(timers.size,0);
+latest().onerror();assert.equal(misses.length,1);
+const stop=chapter(),cancelled=latest(),late=timers.values().next().value.fn;
+stop.abort();late();cancelled.reply(200,{data:{id:7,images:['p']}});
+assert(cancelled.cancelled);assert.equal(requests.at(-1),cancelled);
+assert.equal(timers.size,0);assert.equal(hits.length,1);assert.equal(misses.length,1);
+chapter();latest().reply(404,{});
+assert.equal(timers.size,0);assert.equal(misses.length,2);
+client.fetchPost('https://upstream.test/daily_chk',{},collect,failed);
+assert.equal(timers.size,0);latest().onerror();
+console.log('PASS 章节无回调切线、总时间上限、迟到响应、主动取消和写入隔离');

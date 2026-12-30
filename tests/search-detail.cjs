@@ -16,6 +16,11 @@ const dispatch=action=>{assert.equal(typeof action.type,'string');state=reduce(s
 actions.randomRecommend('random',{},true)(dispatch).ok({code:200,data:[]});
 actions.hotTags('tags',true)(dispatch).ok({code:200,data:[]});
 const search=(query,page=1)=>actions.search('search',{search_query:query,page},true,page>1)(dispatch);
+const discarded=search('discarded'),count=requests.length;
+search('   ');
+assert.equal(requests.length,count);assert(discarded.aborted);
+discarded.ok({data:{content:[{id:5}]}});
+assert.equal(state.searchList.content.length,0);assert.equal(state.isLoading,false);
 const stale=search('1001'),fresh=search('1002');
 assert(stale.aborted);assert.equal(search('1002'),fresh);
 fresh.ok({code:200,data:{redirect_aid:1002}});

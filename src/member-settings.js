@@ -1,5 +1,5 @@
 __d(function(g, r, i, a, m, e, d) {
-    var t = r(d[0]);
+    var t = r(d[0]), preferences = r(d[26]);
     Object.defineProperty(e, "__esModule", {
         value: !0
     }), e.default = void 0;
@@ -168,21 +168,14 @@ __d(function(g, r, i, a, m, e, d) {
                             }, _0x3e04a0);
                         });
                     }, _0x42069a.getTapTurn = function() {
-                        h.AsyncStorage.getItem("jm2clean.reader.tapTurn").then(function(_0x2b91f4) {
-                            _0x42069a._isMounted && _0x42069a.setState({
-                                currentTapTurn: "0" === _0x2b91f4 ? "0" : "1"
-                            });
+                        _0x42069a.offPreferences = preferences.subscribe(function(value) {
+                            if (_0x42069a._isMounted && value.tap !== _0x42069a.state.currentTapTurn)
+                                _0x42069a.setState({currentTapTurn: value.tap});
                         });
-                    }, _0x42069a.confirmTapTurn = function(_0x17c4ae) {
-                        var _0x2f6d18 = "1" === String(_0x17c4ae) ? "1" : "0";
-                        _0x42069a._isMounted && _0x42069a.setState({
-                            currentTapTurn: _0x2f6d18,
-                            isTapTurnVisible: !1
-                        });
-                        h.ToastAndroid.show("1" === _0x2f6d18 ? "点按翻页已开启" : "点按翻页已关闭，只剩滑动翻页", h.ToastAndroid.SHORT);
-                        h.AsyncStorage.setItem("jm2clean.reader.tapTurn", _0x2f6d18).catch(function() {
-                            _0x42069a._isMounted && h.ToastAndroid.show("本次设置已生效，本机保存失败", h.ToastAndroid.SHORT);
-                        });
+                        preferences.load();
+                    }, _0x42069a.confirmTapTurn = function(value) {
+                        preferences.set("tap",value);
+                        _0x42069a.setState({isTapTurnVisible: false});
                     }, _0x42069a.confirmLogout = function() {
                         var _0x1c2524 = _0x42069a.props, _0x1e6ec1 = _0x1c2524.logout, _0x5ed50b = _0x1c2524.setMemberInfo;
                         _0x1e6ec1(R.API_MEMBER_LOOUT, {}, !0), _0x42069a.removeAccount(_0x42069a.props.onRefresh()), 
@@ -234,6 +227,7 @@ __d(function(g, r, i, a, m, e, d) {
         }, {
             key: "componentWillUnmount",
             value: function() {
+                if (this.offPreferences) this.offPreferences();
                 this._isMounted = !1;
             }
         }, {
@@ -321,16 +315,11 @@ __d(function(g, r, i, a, m, e, d) {
                     },
                     confirmCallback: this.confirmDarkMode
                 }), p.default.createElement(b.default, {
+                    key: "tap-" + _0x5f1d21,
                     title: "点按翻页",
-                    currentValue: "" + this.state.currentTapTurn,
+                    currentValue: this.state.currentTapTurn,
                     isModalVisible: _0x5f1d21,
-                    options: [ {
-                        key: "1",
-                        title: (0, L.lang)("开启")
-                    }, {
-                        key: "0",
-                        title: (0, L.lang)("关闭")
-                    } ],
+                    options: preferences.modes.map(function(row){return {key:row[0],title:row[1]};}),
                     toggleModal: function() {
                         return _0x1a5687.toggleModal("isTapTurnVisible");
                     },
@@ -411,7 +400,7 @@ __d(function(g, r, i, a, m, e, d) {
                 }, "界面语言"), p.default.createElement(h.Text, {
                     style: B.settingRowRightText
                 }, "简体中文")), p.default.createElement(_0x3eafc7, {
-                    title: "软件更新", content: "1.3.1 · 检查更新", icon: true, onPress: r(d[25]).check
+                    title: "软件更新", content: "1.4.0 · 检查更新", icon: true, onPress: r(d[25]).check
                 }), p.default.createElement(_0x3eafc7, {
                     title: "备份与恢复",content:"导入 / 导出",onPress:r(d[24]).show,icon:true
                 }), p.default.createElement(_0x3eafc7, {
@@ -433,9 +422,9 @@ __d(function(g, r, i, a, m, e, d) {
                     onPress: function() {
                         _0x1a5687.toggleModal("isTapTurnVisible");
                     },
-                    content: "0" === _0x1a5687.state.currentTapTurn ? "关闭" : "开启",
+                    content: preferences.modes.find(row=>row[0]===this.state.currentTapTurn)[1],
                     icon: !0
-                })), p.default.createElement(h.View, {
+                }), p.default.createElement(preferences.Switches,{dark:g.darkMode==="1"})), p.default.createElement(h.View, {
                     style: B.settingRow
                 }, p.default.createElement(_0x3eafc7, {
                     title: (0, L.lang)("贊助禁漫"),
@@ -534,4 +523,4 @@ __d(function(g, r, i, a, m, e, d) {
             padding: 15
         }
     });
-}, 2039, [ 1, 440, 481, 155, 156, 157, 159, 162, 55, 2, 810, 827, 729, 826, 2040, 647, 731, 410, 650, 1629, 651, 825, 648, 655, 2177, 2114 ]);
+}, 2039, [ 1, 440, 481, 155, 156, 157, 159, 162, 55, 2, 810, 827, 729, 826, 2040, 647, 731, 410, 650, 1629, 651, 825, 648, 655, 2177, 2114, 2188 ]);

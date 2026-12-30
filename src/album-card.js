@@ -3,7 +3,28 @@ __d(function(g, r, i, a, m, e, d) {
     Object.defineProperty(e, "__esModule", {
         value: !0
     }), e.default = void 0;
-    var o = t(r(d[1])), n = t(r(d[2])), l = t(r(d[3])), s = t(r(d[4])), c = t(r(d[5])), u = t(r(d[6])), f = F(r(d[7])), p = r(d[8]), h = F(r(d[9])), y = r(d[10]), v = t(r(d[11])), b = r(d[12]), S = r(d[13]), w = F(r(d[14])), _ = r(d[15]), E = r(d[16]), I = t(r(d[17])), T = t(r(d[18])), k = t(r(d[19])), R = t(r(d[20])), x = r(d[21]), layout = r(d[23]);
+    var n = t(r(d[1])), l = t(r(d[2])), s = t(r(d[3])), c = t(r(d[4])), u = t(r(d[5])), f = F(r(d[6])), p = r(d[7]), h = F(r(d[8])), y = r(d[9]), v = t(r(d[10])), b = r(d[11]), S = r(d[12]), w = F(r(d[13])), _ = r(d[14]), E = r(d[15]), I = t(r(d[16])), T = t(r(d[17])), k = t(r(d[18])), R = t(r(d[19])), x = r(d[20]), layout = r(d[22]), historyStore = r(d[23]);
+    // 卡片复用时按书号重新挂载进度，忽略重置前发起、重置后才返回的旧查询。
+    function FavoriteProgress({id, latest}) {
+        const [episode, setEpisode] = f.default.useState();
+        f.default.useEffect(() => {
+            let revision = 0;
+            async function load(change, book, album) {
+                if (book != null && String(book) !== id && String(album) !== id) return;
+                const current = ++revision;
+                let value;
+                try {
+                    value = await p.AsyncStorage.getItem("last_viewed_chapter_" + id);
+                } catch (_) {}
+                if (current === revision) setEpisode(value);
+            }
+            const off = historyStore.subscribe(load);
+            load();
+            return () => { revision++; off(); };
+        }, [id]);
+        const prefix = episode ? episode + "/" : !latest ? "" : episode === undefined ? "—/" : _.lang("未讀/");
+        return f.default.createElement(p.Text, { numberOfLines: 1, style: L.author }, prefix, latest || _.lang("單集"));
+    }
     function P(_0x505894) {
         if ("function" != typeof WeakMap) return null;
         var _0x65fc66 = new WeakMap, _0x365fd4 = new WeakMap;
@@ -134,24 +155,6 @@ __d(function(g, r, i, a, m, e, d) {
                             };
                             "success" === _0x1914ac && _0xe7a69d.setModalFileState(!1), g.toastTop.show(_0x2c24d2, _0x51260c);
                         });
-                    }, _0xe7a69d.getLastViewData = function() {
-                        var _0x4bc843, _0x869a2b;
-                        return o.default.async(function(_0x1a7c8b) {
-                            for (;;) switch (_0x1a7c8b.prev = _0x1a7c8b.next) {
-                              case 0:
-                                return _0x4bc843 = "last_viewed_chapter_" + _0xe7a69d.props.item.id, _0x1a7c8b.next = 3, 
-                                o.default.awrap(p.AsyncStorage.getItem(_0x4bc843));
-
-                              case 3:
-                                (_0x869a2b = _0x1a7c8b.sent) && _0xe7a69d.setState({
-                                    last_viewed_chapter: _0x869a2b
-                                });
-
-                              case 5:
-                              case "end":
-                                return _0x1a7c8b.stop();
-                            }
-                        }, null, null, null, Promise);
                     }, _0xe7a69d.handleFav = function() {
                         var _0x10d522 = _0xe7a69d.props.item, _0x4c8296 = _0xe7a69d.state.folder_list;
                         R.default.fetchPost(w.API_FAVORITE_LIST, {
@@ -291,14 +294,9 @@ __d(function(g, r, i, a, m, e, d) {
                 });
             }
         }, {
-            key: "componentDidMount",
-            value: function() {
-                this.props.is_favorite && this.getLastViewData();
-            }
-        }, {
             key: "render",
             value: function() {
-                var _0x5c68f2 = this, _0x570fb1 = this.props, _0x3e58d3 = _0x570fb1.item, _0x3849b5 = _0x570fb1.containerStyle, _0x109dc8 = _0x570fb1.imageStyle, _0x44bc7b = _0x570fb1.categoryStyle, _0x26ff7f = _0x570fb1.Setting, _0x38868c = _0x570fb1.addOrRemoveFavorite, _0x3c14bb = _0x570fb1.cardActionType, _0x1be0ca = _0x570fb1.removeHistory, _0x47bb80 = _0x570fb1.hideCategory, _0x4d743f = _0x570fb1.isPushStack, _0x56cdb4 = _0x570fb1.isEdit, _0x1b5fe6 = _0x570fb1.is_favorite, _0x4e7b12 = _0x570fb1.showUpdate, _0x78c958 = this.state, _0x2509ff = _0x78c958.isModalVisible, _0x5892b9 = _0x78c958.last_viewed_chapter, _0x36d869 = _0x78c958.pressed_Like, _0x16af81 = _0x78c958.pressed_Favorite, _0x1b2e4d = _0x78c958.folder_list, _0x5678fa = _0x78c958.isFolderVisible, _0x1f0929 = "", _0x23a538 = "";
+                var _0x5c68f2 = this, _0x570fb1 = this.props, _0x3e58d3 = _0x570fb1.item, _0x3849b5 = _0x570fb1.containerStyle, _0x109dc8 = _0x570fb1.imageStyle, _0x44bc7b = _0x570fb1.categoryStyle, _0x26ff7f = _0x570fb1.Setting, _0x38868c = _0x570fb1.addOrRemoveFavorite, _0x3c14bb = _0x570fb1.cardActionType, _0x1be0ca = _0x570fb1.removeHistory, _0x47bb80 = _0x570fb1.hideCategory, _0x4d743f = _0x570fb1.isPushStack, _0x56cdb4 = _0x570fb1.isEdit, _0x1b5fe6 = _0x570fb1.is_favorite, _0x4e7b12 = _0x570fb1.showUpdate, _0x78c958 = this.state, _0x2509ff = _0x78c958.isModalVisible, _0x36d869 = _0x78c958.pressed_Like, _0x16af81 = _0x78c958.pressed_Favorite, _0x1b2e4d = _0x78c958.folder_list, _0x5678fa = _0x78c958.isFolderVisible, _0x1f0929 = "", _0x23a538 = "";
                 const liked = _0x36d869 === _0x3e58d3.id || _0x3e58d3.liked === true || Number(_0x3e58d3.liked) === 1;
                 switch (_0x3c14bb) {
                   case "removeFavorite":
@@ -430,7 +428,7 @@ __d(function(g, r, i, a, m, e, d) {
                     style: [ L.itemCategory, null != _0x44bc7b ? _0x44bc7b : {} ]
                 }, f.default.createElement(p.Text, {
                     style: L.itemCategoryText
-                }, _0x3e58d3.category.title)), this.props.readingProgress ? f.default.createElement(r(d[22]).default, {
+                }, _0x3e58d3.category.title)), this.props.readingProgress ? f.default.createElement(r(d[21]).default, {
                     item: _0x3e58d3,
                     host: _0x26ff7f.info.img_host,
                     style: _0x109dc8 ? [ L.itemImage, _0x109dc8 ] : L.itemImage
@@ -499,11 +497,9 @@ __d(function(g, r, i, a, m, e, d) {
                         color: E.colors.textPrimaryDark
                     } : {} ],
                     numberOfLines: 1
-                }, _0x3e58d3.name || _0x3e58d3.title), _0x1b5fe6 && f.default.createElement(p.Text, {
-                    numberOfLines: 1,
-                    style: L.author
-                }, _0x5892b9 ? _0x5892b9 + "/" : _0x3e58d3.latest_ep ? (0, _.lang)("未讀/") : "", _0x3e58d3.latest_ep || (0, 
-                _.lang)("單集")), !_0x1b5fe6 && f.default.createElement(p.Text, {
+                }, _0x3e58d3.name || _0x3e58d3.title), _0x1b5fe6 && f.default.createElement(FavoriteProgress, {
+                    key: String(_0x3e58d3.id), id: String(_0x3e58d3.id), latest: _0x3e58d3.latest_ep
+                }), !_0x1b5fe6 && f.default.createElement(p.Text, {
                     numberOfLines: 1,
                     style: L.author
                 }, this.props.readingProgress || _0x3e58d3.author))))), _0x2509ff !== null && f.default.createElement(v.default, {
@@ -637,4 +633,4 @@ __d(function(g, r, i, a, m, e, d) {
             color: E.colors.textPrimaryDark
         }
     });
-}, 1424, [ 1, 440, 155, 156, 157, 159, 162, 55, 2, 825, 410, 827, 1425, 1426, 650, 651, 729, 1427, 718, 810, 648, 1429, 2164, 2186 ]);
+}, 1424, [ 1, 155, 156, 157, 159, 162, 55, 2, 825, 410, 827, 1425, 1426, 650, 651, 729, 1427, 718, 810, 648, 1429, 2164, 2186, 2161 ]);

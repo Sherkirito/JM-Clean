@@ -16,6 +16,51 @@ final class Immersive {
         }
     };
 
+    // 只在阅读窗口请求同分辨率的 120 Hz。系统保留最终选择权，不改全局刷新率。
+    private static final WeakHashMap<Window, Integer> readerModes = new WeakHashMap<>();
+
+    private static void readerRefresh(Activity a, Window w, View decor) {
+        if (Build.VERSION.SDK_INT < 23) return;
+        WindowManager.LayoutParams lp = w.getAttributes();
+        Integer requested = readerModes.get(w);
+        PowerManager power = (PowerManager) a.getSystemService(Activity.POWER_SERVICE);
+        boolean enabled = immersive && (power == null || !power.isPowerSaveMode());
+        if (requested != null) {
+            if (!enabled) {
+                readerModes.remove(w);
+                if (lp.preferredDisplayModeId == requested && lp.preferredRefreshRate == 120f) {
+                    lp.preferredDisplayModeId = 0;
+                    lp.preferredRefreshRate = 0;
+                    w.setAttributes(lp);
+                }
+            }
+            return;
+        }
+        // 已有窗口偏好或用户限制上限时，沿用原值。
+        if (!enabled || lp.preferredDisplayModeId != 0 || lp.preferredRefreshRate != 0) return;
+        Display display = decor.getDisplay();
+        if (display == null || display.getDisplayId() != Display.DEFAULT_DISPLAY) return;
+        float peak;
+        try {
+            peak = android.provider.Settings.System.getFloat(a.getContentResolver(), "peak_refresh_rate", 0);
+        } catch (SecurityException ignored) {
+            return;
+        }
+        if (peak > 0 && peak < 119f) return;
+        Display.Mode active = display.getMode();
+        if (active.getRefreshRate() > 121f) return;
+        for (Display.Mode m : display.getSupportedModes()) {
+            if (m.getPhysicalWidth() != active.getPhysicalWidth() || m.getPhysicalHeight() != active.getPhysicalHeight()
+                    || Math.abs(m.getRefreshRate() - 120f) >= 1f) continue;
+            lp.preferredDisplayModeId = m.getModeId();
+            lp.preferredRefreshRate = 120f;
+            w.setAttributes(lp);
+            readerModes.put(w, m.getModeId());
+            return;
+        }
+    }
+
+
     static void configureWindow(Activity a) {
         if (a == null || a.isFinishing() || a.isDestroyed()) return;
         Window w = a.getWindow();
@@ -89,6 +134,7 @@ final class Immersive {
         if (w == null) return;
         View d = w.getDecorView();
         if (d == null) return;
+        readerRefresh(a, w, d);
         if (immersive) {
             if (Build.VERSION.SDK_INT >= 28) {
                 WindowManager.LayoutParams lp = w.getAttributes();

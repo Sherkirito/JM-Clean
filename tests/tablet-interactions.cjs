@@ -15,7 +15,7 @@ const RN={
   View:'View',Text:'Text',TextInput:'TextInput',Slider:'Slider',ScrollView:'ScrollView',Modal:'Modal',
   TouchableOpacity:'Button',TouchableWithoutFeedback:'Overlay',StatusBar:'StatusBar',RefreshControl:'Refresh',
   StyleSheet:{create:v=>v,hairlineWidth:1},Easing:{out:x=>x,cubic:x=>x},
-  Animated:{View:'Animation',Value,timing:(value,opts)=>({start(fn){value.setValue(opts.toValue);if(fn)fn({finished:true});},stop(){}})},
+  Animated:{View:'Animation',Value,multiply:(x,k)=>x.value*k,timing:(value,opts)=>({start(fn){value.setValue(opts.toValue);if(fn)fn({finished:true});},stop(){}})},
   BackHandler:{addEventListener:()=>({remove(){}})},
   Keyboard:{addListener(name,fn){keyboard[name]=fn;return {remove(){delete keyboard[name];}};}},
   Dimensions:{
@@ -45,6 +45,7 @@ function load(name){
   return out;
 }
 const layout=load('layout'),metrics=load('window-metrics').default.window;
+load('preferences');
 const sheets=load('reader-auto-settings'),Drawer=load('reader-sheet').default;
 load('swipe-tabs');load('reader-comment-feed');load('forum-comments');
 const Forum=load('forum-screen').default;
@@ -78,6 +79,14 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
   rootSize(787,620);keyboard.keyboardDidShow();await sleep(170);
   assert.equal(layout.read().isLandscape,false);
   keyboard.keyboardDidHide();rootSize(787,1120);
+  for(const stripRTL of [true,false]){
+    const selected=[];
+    show(el(sheets.Settings,{mode:'vertical',stripRTL,cache:{keep:6,ahead:2},background:'black',onMode:v=>selected.push(v)}));
+    for(const label of ['单页','双页']){
+      act(()=>{app.root.findAllByType('Button').find(n=>n.props.accessibilityLabel===label).props.onPress();});
+    }
+    assert.deepEqual(selected,stripRTL?['rtl','spread-rtl']:['horizontal','spread-ltr'],'退出条漫保留分页方向');
+  }
   for(const kind of ['chapters','comments']){
     show(el(Drawer,{key:kind,kind,onInset:record,chapter:{},navigation:{isFocused:()=>true}}));
     const frame=()=>app.root.findAllByType('View').filter(n=>n.props.onLayout)[1];
@@ -108,10 +117,12 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
   const endDrag=dx=>act(()=>pagerNode().onPanResponderRelease(null,{dx,vx:0}));
   assert.equal(pagerNode().onMoveShouldSetPanResponderCapture(null,{dx:32,dy:60}),false);
   assert.equal(pagerNode().onMoveShouldSetPanResponderCapture(null,{dx:-34,dy:2}),true);
+  assert.equal(pagerNode().onMoveShouldSetPanResponderCapture(null,{dx:-34,dy:2,numberActiveTouches:2}),false);
   startDrag(-180);endDrag(-180);
   assert.equal(animations.length,1);
   const first=animations[0],x=first.v;
   assert.equal(first.opts.toValue,-360);
+  assert.equal(first.opts.duration,160,'拖到一半松手时按剩余距离缩短动画');
   assert.equal(first.opts.useNativeDriver,true);
   assert.equal(x.value,-180);
   first.done({finished:true});
@@ -132,6 +143,17 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
   act(()=>app.root.findAllByType('Button')[1].props.onPress());
   assert.equal(animations.length,3);
   assert.equal(animations.at(-1).opts.toValue,-800);
+  startDrag(-320);
+  act(()=>pagerNode().onPanResponderMove(null,{dx:-410,numberActiveTouches:2}));
+  endDrag(-420);
+  assert.equal(animations.at(-1).opts.toValue,-800,'加入第二根手指时撤销本次横向切页');
+  animations.at(-1).done({finished:true});
+  startDrag(-84);endDrag(-84);
+  assert.equal(animations.at(-1).opts.toValue,-800,'大屏小幅试探仍应回弹');
+  assert(animations.at(-1).opts.duration<130);
+  animations.at(-1).done({finished:true});
+  startDrag(-185);endDrag(-185);
+  assert.equal(animations.at(-1).opts.toValue,-1600,'平板慢拖无需横跨三分之一屏幕');
   RN.Animated.timing=timing;
   show(el(Forum));
   assert.equal(x.listener,null);
@@ -220,6 +242,10 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
     159:(obj,ret)=>ret || obj,162:Object.getPrototypeOf,410:{connect:()=>C=>C},
     810:'Icon',827:'CardModal',1425:{},1426:{},1429:{Picker,Form:'Form'}
   });
+  const subscribers=new Set(),reads=[];
+  modules[2164]={default:'HistoryCover'};
+  modules[2161]={subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn);}};
+  RN.AsyncStorage={getItem:key=>new Promise((resolve,reject)=>reads.push({key,resolve,reject}))};
   const Card=load('album-card').default;
   show(el(Card,{item:{id:1,title:'样例'},Favorite:{},History:{},Setting:{info:{img_host:''}},cardActionType:'removeHistory'}));
   assert.equal(focus,null);
@@ -233,8 +259,48 @@ const rootSize=(w,h)=>act(()=>{app.root.findAllByType('View')[0].props.onLayout(
     act(()=>modals()[0].props.onModalHide());
     assert.equal(modals().length,0);
   }
+  // 书卡复用、重置和备份恢复可能让异步查询逆序完成。
+  const favorite=id=>el(Card,{item:{id,title:'示例',latest_ep:'5'},is_favorite:true,
+    Favorite:{},History:{},Setting:{info:{img_host:''}}});
+  const notify=(book,album)=>{for(const fn of subscribers)fn(1,book,album);};
+  const progress=()=>app.root.findByType(Card).findAllByType('Text').at(-1).children.join('');
+  assert.equal(subscribers.size,0);
+  show(favorite(100));
+  assert.equal(reads[0].key,'last_viewed_chapter_100');
+  await act(async()=>{reads.shift().resolve('3');});
+  assert.equal(progress(),'3/5');
+  notify('200');
+  assert.equal(reads.length,0,'其他书更新不应触发读取');
+  notify('100');
+  const late=reads.shift();
+  notify(100);
+  await act(async()=>{reads.shift().resolve(null);});
+  await act(async()=>{late.resolve('3');});
+  assert.equal(progress(),'未讀/5','旧回调不得覆盖重置后的未读状态');
+  notify();
+  await act(async()=>{reads.shift().resolve('2');});
+  assert.equal(progress(),'2/5');
+  notify('101','100');
+  const old=reads.shift();
+  show(favorite('200'));
+  assert.equal(subscribers.size,1);
+  assert.equal(reads[0].key,'last_viewed_chapter_200');
+  assert.notEqual(progress(),'2/5');
+  await act(async()=>{reads.shift().reject(Error('读取失败'));old.resolve('4');});
+  assert.equal(progress(),'—/5');
+  notify('200');
+  await act(async()=>{reads.shift().resolve('1');});
+  assert.equal(progress(),'1/5');
+  show(el(Card,{item:{id:'200',title:'示例'},readingProgress:'第 3 页',
+    Favorite:{},History:{},Setting:{info:{img_host:''}}}));
+  assert.equal(app.root.findByType('HistoryCover').props.item.id,'200');
+  assert.equal(subscribers.size,0);
+  show(favorite('100'));
+  assert.equal(subscribers.size,1);
   act(()=>app.unmount());
+  await act(async()=>{reads.shift().resolve('5');});
+  assert.equal(subscribers.size,0);
   assert.equal(listeners.size,0);
   assert.deepEqual(Object.keys(keyboard),[]);
-  console.log('PASS 根视图旋转、旧尺寸通知、键盘、草稿、面板避让、首屏请求、切页中断、同漫画评论分页、定向回复、列表定位、后台页面和书卡弹窗');
+  console.log('PASS 根视图旋转、旧尺寸通知、键盘、草稿、面板避让、首屏请求、切页中断、同漫画评论分页、定向回复、列表定位、后台页面、书卡弹窗、收藏进度竞态和历史封面');
 })().catch(err=>{console.error(err);process.exitCode=1;});

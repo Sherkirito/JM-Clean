@@ -36,13 +36,14 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         this.setState({shelves:shelves});
       },()=>{if(rev===this.revision)this.setState({feedError:true});});
       this.load(true);
+      Promise.all([this.feed,this.latest]).then(require(deps[15]).finishHome);
     }
     load(reset) {
       if(this.loading || !reset && this.end)return;
       this.loading=true;
       const rev=this.revision, offset=reset?0:this.offset;
       this.setState({busy:true,latestError:false});
-      const failed=()=>{if(rev!==this.revision)return;this.loading=false;this.setState({busy:false,refreshing:false,latestError:true});};
+      const failed=()=>{if(rev!==this.revision)return;this.loading=false;this.setState({busy:false,refreshing:false,latestError:true,latestRetryReset:reset});};
       this.latest=client.fetchGet(api.API_COMBIC_LATEST,{page:offset},reply=>{
         if(rev!==this.revision)return;
         const batch=albums(reply.data) || albums(reply.data && reply.data.content);
@@ -54,7 +55,7 @@ __d(function (global, require, _i, _a, module, exports, deps) {
       },failed);
     }
     retry(label,action) {return el(RN.TouchableOpacity,{onPress:action,accessibilityRole:'button',style:{padding:16}},
-      el(RN.Text,{style:{textAlign:'center',color:'#e88735'}},label));}
+      el(RN.Text,{style:{textAlign:'center',color:global.darkMode==='1'?'#FFAA67':'#964400'}},label));}
     renderRow({item}) {
       const dark=global.darkMode==='1', m=this.props.layout || layout.read(layout.tabAvailWidth());
       if(item.kind==='shelf')return el(item.value.type==='library'?Library:Shelf,{item:item.value});
@@ -76,10 +77,10 @@ __d(function (global, require, _i, _a, module, exports, deps) {
           ListHeaderComponent:el(RN.View,null,el(Shortcuts),el(RN.TouchableOpacity,{accessibilityLabel:'每周更新',onPress:()=>this.props.navigation.navigate('Week'),style:{marginBottom:10,width:'100%',maxWidth:820,alignSelf:'center'}},
             el(FastImage,{source:week,resizeMode:'stretch',style:{width:'100%',aspectRatio:1/0.123,maxHeight:112}})),
             s.feedError && this.retry('推荐加载失败，点击重试',this.refresh)),
-          ListFooterComponent:s.latestError ? this.retry('最新上传加载失败，点击重试',()=>this.load(!s.latest.length)) :
+          ListFooterComponent:s.latestError ? this.retry('最新上传加载失败，点击重试',()=>this.load(s.latestRetryReset)) :
             s.busy ? el(RN.ActivityIndicator,{color:'#ff903e',style:{padding:12}}) : null}));
     }
   }
   Object.defineProperty(exports,'__esModule',{value:true});
   exports.default=layout.withLayout(Home,true);
-},803,[55,2,650,648,808,1420,1422,1598,1424,1620,809,1651,651,730,2186]);
+},803,[55,2,650,648,808,1420,1422,1598,1424,1620,809,1651,651,730,2186,2189]);

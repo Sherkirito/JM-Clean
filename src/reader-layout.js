@@ -5,6 +5,12 @@ function installLayout(options) {
   if (window.jm2Pager) return;
   if (options.offline ? location.protocol !== 'file:' : location.pathname.indexOf('chapter_view_template') < 0) return;
   const count = options.count, session = options.session;
+  // 只准备来源模板，等章节校验成功并收到实际页数后再启动阅读器。
+  if (options.waiting) {
+    if (document.readyState === 'loading') guardScripts();
+    send('jm2Template');
+    return;
+  }
   const MODES = ['vertical', 'horizontal', 'rtl', 'spread-ltr', 'spread-rtl'];
   let mode = MODES.indexOf(options.mode) >= 0 ? options.mode : 'vertical';
   let cache = validCache(options.cache) ? options.cache : {keep: 6, ahead: 2};
@@ -15,19 +21,21 @@ function installLayout(options) {
   const wide = new Set();
   const chapters = {prev: options.prev || null, next: options.next || null};
   let reduceMotion = !!options.reduceMotion, chromeShown = false;
-  // 点按翻页：设置里关掉后，点按左右区域不再翻页（条漫不再滚一屏），只剩滑动。
-  let tapTurn = options.tapTurn !== false;
+  // 兼容原开关的布尔参数，三档偏好在切换阅读模式时立即生效。
+  function normalizeTap(value) { return value === false || value === '0' ? '0' : value === 'paged' ? 'paged' : '1'; }
+  let tapTurn = normalizeTap(options.tapTurn);
+  function allowTapTurn() { return tapTurn === '1' || (tapTurn === 'paged' && kind() !== 'strip'); }
   let W = window.innerWidth || 360, H = window.innerHeight || 640;
   let units = [], unitOf = [];
   let pos = 0, unit = 0, goal = 0, anim = 0, spring = null;
   let anchor = clampPage(options.initial);
   let mounted = false, suspended = false, booted = false;
   let root = null, stage = null, track = null, scroller = null, column = null;
-  let inset = 0, insetR = 0, insetCss = '', insetTimer = 0, insetFit = 1, insetFitTimer = 0, fitQueue = [], fitFrame = 0, held = [], flushFrame = 0, fading = 0, fadeJobs = [], resizeFrame = 0;
+  let inset = 0, insetR = 0, insetCss = '', insetTimer = 0, insetFit = 1, insetFitTimer = 0, fitQueue = [], held = [], flushFrame = 0, fading = 0, fadeJobs = [], resizeFrame = 0;
   let stripGoal = 0, stripSpring = null;
   let aid = 0, scrambleId = Infinity, speed = '';
-  const pages = [], rendered = new Map(), recent = [];
-  let tallRatio = 0, active = 0, ticketSeq = 0, zipWake = 0;
+  const pages = [], rendered = new Map(), recent = [], resident = new Set();
+  let tallRatio = 0, measuredCount = 0, active = 0, ticketSeq = 0, zipWake = 0;
   let lastStart = -1, lastEnd = -1, lastSig = '', shownKey = '';
   const zoom = {s: 1, tx: 0, ty: 0, el: null};
   let heights = [], tops = [], headHeight = 0, headEl = null, tailEl = null, stripColW = 0, stripFrame = 0, stripAnim = 0;
@@ -144,6 +152,7 @@ function installLayout(options) {
     'body>*:not(#jm2){display:none!important}',
     '#jm2{position:fixed;left:0;top:0;right:0;bottom:0;overflow:hidden;background:var(--jm2-bg);color:var(--jm2-ink);font:14px/1.5 sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}',
     '#jm2.jm2-paged{touch-action:none}',
+    '#jm2-page-hint{position:absolute;bottom:10px;left:50%;transform:translate3d(-50%,0,0);will-change:opacity;z-index:4;pointer-events:none;padding:3px 10px;border-radius:11px;background:rgba(0,0,0,.55);color:#e8e8ea;font:12px/1.3 sans-serif;white-space:nowrap}',
     '#jm2-stage{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 50%}',
     '#jm2-track{position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform}',
     '.jm2-inset .jm2-unit{visibility:hidden}',
@@ -153,7 +162,8 @@ function installLayout(options) {
     '.jm2-rtl .jm2-zoom{flex-direction:row-reverse}',
     '.jm2-page{position:relative;flex:none;overflow:hidden}',
     '.jm2-page>canvas,.jm2-page>img{position:absolute;left:0;top:0;width:100%;height:100%;display:block;border:0;margin:0;padding:0;max-width:none}',
-    '.jm2-wait{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-30px 0 0 -16px;border-radius:50%;border:3px solid var(--jm2-line);border-top-color:#ff7a00;animation:jm2spin .8s linear infinite}',
+    '.jm2-wait{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-30px 0 0 -16px;border-radius:50%;border:3px solid var(--jm2-line);border-top-color:#ff7a00}',
+    '.jm2-now .jm2-wait,.jm2-strip .jm2-wait{animation:jm2spin .8s linear infinite}',
     '.jm2-num{position:absolute;left:0;right:0;top:50%;margin-top:6px;text-align:center;color:var(--jm2-muted);font-size:13px}',
     '@keyframes jm2spin{to{transform:rotate(360deg)}}',
     '.jm2-fail{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:20px;border:1px solid var(--jm2-line);color:var(--jm2-ink);font-size:14px;white-space:nowrap}',
@@ -182,9 +192,13 @@ function installLayout(options) {
   }
   // 来源页面里的广告和统计脚本在解析阶段就拦下，不让它们运行。
   function guardScripts() {
+    if (window.__jm2Guarding) return;
+    window.__jm2Guarding = true;
     const blocked = /googletagmanager|google-analytics|chnsrv|td_ga_tracker|webp-hero|\/f_\d+\.js/i;
     function check(node) {
       if (node.nodeType !== 1) return;
+      // 来源样式会在接管时被清理，先让它退出渲染，避免后续脚本等待样式下载。
+      if (node.tagName === 'LINK' && node.rel === 'stylesheet') node.media = 'not all';
       if (node.matches && node.matches('.ad-body,.thewayhome,iframe,ins')) { node.remove(); return; }
       const scripts = node.tagName === 'SCRIPT' ? [node] : node.querySelectorAll ? node.querySelectorAll('script') : [];
       for (let i = 0; i < scripts.length; i++) {
@@ -195,7 +209,7 @@ function installLayout(options) {
       }
     }
     const watch = new MutationObserver(records => records.forEach(r => r.addedNodes.forEach(check)));
-    watch.observe(document.documentElement, {childList: true, subtree: true});
+    watch.observe(document.documentElement || document, {childList: true, subtree: true});
     document.addEventListener('DOMContentLoaded', () => watch.disconnect(), {once: true});
   }
   function harvest() {
@@ -321,19 +335,7 @@ function installLayout(options) {
       return;
     }
     if (fitQueue.indexOf(rec) < 0) fitQueue.push(rec);
-    pumpFits();
-  }
-  function pumpFits() {
-    if (fitFrame || !fitQueue.length) return;
-    fitFrame = requestAnimationFrame(() => {
-      fitFrame = 0;
-      if (holding()) { if (held.indexOf(pumpFits) < 0) held.push(pumpFits); return; }
-      const t0 = now(), ps = unit >= 0 && unit < units.length ? unitPages(units[unit]) : [];
-      const near = r => ps.indexOf(r.i) >= 0 ? 1 : 0;
-      fitQueue.sort((a, b) => near(b) - near(a));
-      do fitNow(fitQueue.shift()); while (fitQueue.length && now() - t0 < 6);
-      pumpFits();
-    });
+    scheduleFlush();
   }
   function fitNow(rec) {
     if (!fittable(rec)) return;
@@ -353,7 +355,8 @@ function installLayout(options) {
   }
   function ratio(p) { const r = pages[p]; return r.w && r.h ? r.h / r.w : tallRatio || 1.42; }
   function start(rec) {
-    rec.state = 'loading'; active++;
+    resident.add(rec);
+    rec.state = 'loading'; rec.inFlight = true; active++;
     if (options.offline) {
       rec.ticket = ++ticketSeq;
       send('jm2ZipPage', {index: rec.i, ticket: rec.ticket});
@@ -365,25 +368,41 @@ function installLayout(options) {
   // 这台设备的 WebView 可能把桥接回调压在静止页面上，解压未完成时持续唤醒。
   function wakeZip() {
     zipWake = 0;
-    if (suspended || !pages.some(r => r.state === 'loading' && r.ticket && !r.loader)) return;
+    if (suspended || !Array.from(resident).some(r => r.state === 'loading' && r.ticket && !r.loader)) return;
     send('jm2ZipWaiting');
     zipWake = setTimeout(wakeZip, 200);
   }
   function fetchImage(rec, src) {
     const img = new Image();
     rec.loader = img;
-    img.onload = () => { if (rec.loader === img) decodeImage(rec, img); };
-    img.onerror = () => { if (rec.loader === img) failed(rec); };
+    img.decoding = 'async';
+    // 超时仅覆盖网络下载，拖动期间暂缓解码以及本地图包均不参与计时。
+    if (!options.offline) {
+      // 动画期间当前组仍指向旧页，目标组要和可见页享有同样的取图优先级。
+      const urgent = isCurrent(rec.i) || (spring && unitPages(units[spring.target]).includes(rec.i));
+      if ('fetchPriority' in img) img.fetchPriority = urgent ? 'high' : shownKey ? 'auto' : 'low';
+      rec.deadline = setTimeout(() => { if (rec.loader === img) failed(rec); }, 15000);
+    }
+    img.onload = () => {
+      if (rec.loader !== img) return;
+      clearTimeout(rec.deadline); decodeImage(rec, img);
+      // 在线下载结束即可交出名额。解码和上屏仍可等到手势结束，本地解压沿用原有上限。
+      if (!options.offline) {
+        freeSlot(rec);
+        releaseFirst();
+        if (spring && spring.fetched) fetchTurn(spring.target);
+      }
+    };
+    img.onerror = () => { if (rec.loader === img) { releaseFirst(); failed(rec); } };
     img.src = src;
   }
   function decodeImage(rec, img) {
     const done = () => {
       if (rec.loader !== img) return;
       // 翻页动画和拖动进行中不做解扰和上屏，等画面停稳再处理，避免动画掉帧。
-      if (holding()) { if (held.indexOf(done) < 0) held.push(done); return; }
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) { failed(rec); return; }
-      rec.loader = null; active--;
+      rec.loader = null; freeSlot(rec);
       let surface = img;
       try { if (rec.scrambled) { surface = unscramble(img, rec.stem); img.removeAttribute('src'); } } catch (_) { surface = img; }
       rec.surface = surface; rec.state = 'ready'; rec.tries = 0;
@@ -391,32 +410,58 @@ function installLayout(options) {
       place(rec); fit(rec); pump(); report();
       if (autoMs && !autoTimer) autoArm();
     };
-    if (typeof img.decode === 'function') img.decode().then(done, done); else done();
+    done.page = rec.i;
+    const afterDecode = () => {
+      if (rec.loader !== img) return;
+      if (!holding() && isCurrent(rec.i)) { done(); return; }
+      held.push(done);
+      scheduleFlush();
+    };
+    if (typeof img.decode === 'function') img.decode().then(afterDecode, afterDecode); else afterDecode();
   }
   function holding() {
     return kind() !== 'strip' && (!!anim || !!spring || !!(gesture && (gesture.type === 'drag' || gesture.type === 'pinch' || gesture.type === 'pan')));
   }
   function scheduleFlush() {
-    if (flushFrame || !held.length) return;
+    if (flushFrame || holding() || (!held.length && !fitQueue.length)) return;
     flushFrame = requestAnimationFrame(() => {
       flushFrame = 0;
-      if (holding()) return;
-      const list = held; held = [];
-      list.forEach(fn => fn());
+      if (holding() || suspended) return;
+      // 解扰和重采样共用一帧预算。预取大图和画布缩放都可能占用 GPU，每帧只做一项后台工作。
+      const visible = visiblePages(), start = now();
+      const current = i => visible.includes(i);
+      held.sort((a, b) => Number(current(b.page)) - Number(current(a.page)));
+      while (held.length && current(held[0].page) && !holding() && now() - start < 5) held.shift()();
+      if (!holding() && now() - start < 5) {
+        const at = fitQueue.findIndex(rec => current(rec.i));
+        if (at >= 0) fitNow(fitQueue.splice(at, 1)[0]);
+        else if (held.length) held.shift()();
+        else if (fitQueue.length) fitNow(fitQueue.shift());
+      }
+      scheduleFlush();
     });
   }
+  function freeSlot(rec) {
+    if (rec.inFlight) { rec.inFlight = false; active--; }
+  }
+  function cancelImage(rec) {
+    freeSlot(rec);
+    clearTimeout(rec.deadline);
+    const img = rec.loader;
+    if (img) { rec.loader = img.onload = img.onerror = null; img.removeAttribute('src'); }
+    if (rec.ticket) { send('jm2ZipDrop', {index: rec.i, ticket: rec.ticket}); rec.ticket = 0; }
+  }
   function failed(rec) {
-    if (rec.loader) { rec.loader.onload = rec.loader.onerror = null; rec.loader = null; }
-    active--; rec.tries++;
+    cancelImage(rec); resident.delete(rec);
+    rec.tries++;
     rec.state = rec.tries < 2 ? 'retry' : 'error';
-    if (rec.state === 'retry') setTimeout(() => { if (rec.state === 'retry') { rec.state = 'idle'; pump(); } }, 1200);
+    if (rec.state === 'retry') rec.retryTimer = setTimeout(() => { if (rec.state === 'retry') { rec.state = 'idle'; pump(); } }, 1200);
     else if (options.offline && isCurrent(rec.i)) send('jm2ZipError', {index: rec.i});
     place(rec); pump();
   }
   function release(rec) {
-    if (rec.loader) { rec.loader.onload = rec.loader.onerror = null; rec.loader.removeAttribute('src'); rec.loader = null; }
-    if (rec.state === 'loading') active--;
-    if (rec.ticket) { send('jm2ZipDrop', {index: rec.i, ticket: rec.ticket}); rec.ticket = 0; }
+    resident.delete(rec);
+    cancelImage(rec); clearTimeout(rec.retryTimer);
     if (rec.surface) {
       if (rec.surface.tagName === 'CANVAS') { rec.surface.width = 0; rec.surface.height = 0; }
       else rec.surface.removeAttribute('src');
@@ -436,17 +481,16 @@ function installLayout(options) {
   function measured(rec, w, h) {
     const first = !rec.w;
     rec.w = w; rec.h = h;
-    if (first) {
-      const known = pages.filter(r => r.w);
-      if (known.length) tallRatio = known.reduce((sum, r) => sum + r.h / r.w, 0) / known.length;
-    }
+    if (first) tallRatio += (h / w - tallRatio) / ++measuredCount;
     // 横版跨页图在双页模式下自动单独显示。
     if (w > h * 1.1 && !wide.has(rec.i)) {
       wide.add(rec.i);
       if (mounted && kind() === 'spread') {
         // 只有当前画面的分组跟着变时才淡入淡出，远处的宽图悄悄重新分组。
         const page = visibleRange()[0];
-        if (wouldChange(page)) fadeSwap(() => rebuild(visibleRange()[0])); else rebuild(page);
+        // 淡出期间用户仍能翻页或旋转。按最后一次翻页目标重排，避免吞掉点按。
+        if (wouldChange(page)) fadeSwap(() => { if (kind() === 'spread') rebuild(layoutPage()); });
+        else rebuild(page);
         return;
       }
     }
@@ -492,10 +536,9 @@ function installLayout(options) {
     return [ps[0], ps[ps.length - 1]];
   }
   function isCurrent(i) { return visiblePages().indexOf(i) >= 0; }
-  function wanted() {
+  function wanted(ps) {
     const order = [], seen = new Set();
     const add = i => { if (i >= 0 && i < count && !seen.has(i)) { seen.add(i); order.push(i); } };
-    const ps = visiblePages();
     for (let j = 0; j < ps.length; j++) add(ps[j]);
     if (kind() !== 'strip') {
       const k = Math.max(0, Math.min(units.length - 1, unit));
@@ -516,8 +559,21 @@ function installLayout(options) {
       for (let i = r[1] + 1; i <= r[1] + cache.ahead; i++) add(i);
       add(r[0] - 1);
     }
-    for (let i = recent.length - 1, kept = 0; i >= 0 && kept < cache.keep; i--, kept++) add(recent[i]);
+    // 当前画面已单独常驻，不占用用户为回翻保留的已看张数。
+    for (let i = recent.length - 1, kept = 0; i >= 0 && kept < cache.keep; i--) {
+      if (ps.includes(recent[i])) continue;
+      add(recent[i]);
+      kept++;
+    }
     return order;
+  }
+  // 进章时只给当前画面一个短暂的下载窗口，首张下载完成就让预取和解码并行。
+  let firstWindow = 0;
+  function releaseFirst() {
+    if (!firstWindow) return;
+    clearTimeout(firstWindow);
+    firstWindow = 0;
+    pump();
   }
   let pumpFrame = 0;
   function pump() {
@@ -525,9 +581,18 @@ function installLayout(options) {
     pumpFrame = requestAnimationFrame(() => {
       pumpFrame = 0;
       if (suspended || !mounted) return;
-      const order = wanted(), keep = new Set(order);
-      pages.forEach(rec => { if (!keep.has(rec.i) && (rec.surface || rec.state === 'loading')) release(rec); });
+      const visible = visiblePages(), order = wanted(visible), keep = new Set(order);
+      resident.forEach(rec => { if (!keep.has(rec.i)) release(rec); });
+      // 快速回翻或跳页时，不能让远处的预加载占满所有名额。只让出缺少的可见页数。
+      if (!options.offline) {
+        let need = Math.min(3, visible.filter(i => pages[i].state === 'idle').length) - (3 - active);
+        for (let k = order.length - 1; need > 0 && k >= visible.length; k--) {
+          const rec = pages[order[k]];
+          if (rec.state === 'loading' && rec.loader && !rec.loader.complete) { release(rec); need--; }
+        }
+      }
       for (let k = 0; k < order.length && active < 3; k++) {
+        if (firstWindow && k >= visible.length) break;
         const rec = pages[order[k]];
         if (rec.state === 'idle') start(rec);
       }
@@ -543,6 +608,31 @@ function installLayout(options) {
   }
 
   // ---- 状态上报 ----
+  // 单页阅读时页码和画面一起提交，避免停稳后再由原生工具栏单独绘制一帧。
+  let hint = null, hintTimer = 0;
+  function pageHint(page) {
+    if (hintTimer) clearTimeout(hintTimer);
+    hintTimer = 0;
+    if (page == null || kind() !== 'single' || chromeShown || requestedBottom || requestedRight || suspended) {
+      if (hint) { hint.style.transition = 'none'; hint.style.opacity = '0'; hint.setAttribute('aria-hidden', 'true'); }
+      return;
+    }
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.id = 'jm2-page-hint';
+      root.appendChild(hint);
+    }
+    hint.textContent = (page + 1) + ' / ' + count;
+    hint.style.transition = 'none';
+    hint.style.opacity = '1';
+    hint.removeAttribute('aria-hidden');
+    hintTimer = setTimeout(() => {
+      hintTimer = 0;
+      hint.style.transition = reduceMotion ? 'none' : 'opacity 260ms ease-out';
+      hint.style.opacity = '0';
+      hint.setAttribute('aria-hidden', 'true');
+    }, 1500);
+  }
   function report() {
     if (!mounted) return;
     if (kind() === 'strip') { stripReport(); return; }
@@ -552,6 +642,7 @@ function installLayout(options) {
     const sig = ps.join(',') + (isCustom ? ':c' : '');
     if ((pos < 0 || pos > units.length - 1) && Math.round(pos) === pos) return;
     if (sig !== lastSig) {
+      pageHint(start);
       lastSig = sig; lastStart = start; lastEnd = end; anchor = start;
       const near = [];
       for (let j = 0; j < ps.length; j++) if (wide.has(ps[j])) near.push(ps[j]);
@@ -662,7 +753,7 @@ function installLayout(options) {
   function rebuild(page) {
     buildUnits();
     if (kind() === 'strip') return;
-    cancelAnim(); resetZoom(); gesture = null;
+    cancelAnim(); resetZoom(); points.clear(); gesture = null; scheduleFlush();
     clearRendered();
     const k = unitOf[clampPage(page)];
     unit = goal = k; setPos(k); renderWindow(k);
@@ -724,7 +815,9 @@ function installLayout(options) {
       }
       el.appendChild(wrap);
     }
-    el.style.transform = 'translate3d(' + (dir() * k * W) + 'px,0,0)';
+    // 单页只做静态定位，滑动时统一移动轨道，减少平板高刷翻页时的合成开销。
+    if (kind() === 'spread') el.style.transform = 'translate3d(' + (dir() * k * W) + 'px,0,0)';
+    else el.style.left = (dir() * k * W) + 'px';
     return el;
   }
   function sizeUnit(k) {
@@ -741,9 +834,10 @@ function installLayout(options) {
     if (ps.length > 1) { const b = pages[ps[1]]; b.cssW = wb; b.cssH = Math.round(h); fit(b); }
     if (k === unit) applyInset();
   }
-  // 当前组前后各两组常驻；只在画面停稳时增删，动画途中不动 DOM。
+  // 单页只挂载前后各一组，双页保留两组。预载仍按设置下载，连翻跨组时由 prepare 补齐路径。
   function renderWindow(center) {
-    const lo = Math.max(minPos(), center - 2), hi = Math.min(maxPos(), center + 2);
+    const reach = kind() === 'spread' ? 2 : 1;
+    const lo = Math.max(minPos(), center - reach), hi = Math.min(maxPos(), center + reach);
     rendered.forEach((el, k) => {
       if (k < lo || k > hi) {
         if (k >= 0 && k < units.length) {
@@ -769,14 +863,34 @@ function installLayout(options) {
     track.style.transform = 'translate3d(' + (-dir() * p * W) + 'px,0,0)';
   }
   // 翻页动画用临界阻尼弹簧：松手时的速度直接接上，连点时中途改目标也不会顿一下。
-  const OMEGA = 26;
+  const OMEGA = 36;
   function springAt(s, t) {
-    const A = s.x0, B = s.v0 + OMEGA * A, e = Math.exp(-OMEGA * t);
-    return [(A + B * t) * e, (B - OMEGA * (A + B * t)) * e];
+    // 分页越接近终点越快收尾，起步和松手仍沿用原来的速度。条漫滚动保持原曲线。
+    const boost = s.target == null ? 0 : (kind() === 'spread' ? 12 : 20) * t * t;
+    const u = t * (1 + boost);
+    const A = s.x0, B = s.v0 + OMEGA * A, e = Math.exp(-OMEGA * u);
+    // 按时间变换的导数换回实际速度，连续点按时从当前速度接力。
+    return [(A + B * u) * e, (B - OMEGA * (A + B * u)) * e * (1 + 3 * boost)];
   }
-  function noOvershoot(x0, v0) { return x0 > 0 ? Math.max(v0, -OMEGA * x0) : Math.min(v0, -OMEGA * x0); }
+  function noOvershoot(x0, v0) {
+    // 反向操作先刹住旧速度，避免向旧方向多滑一段再折返。
+    if (x0 * v0 >= 0) return 0;
+    return x0 > 0 ? Math.max(v0, -OMEGA * x0) : Math.min(v0, -OMEGA * x0);
+  }
   function velocity() { return spring ? springAt(spring, (now() - spring.t0) / 1000)[1] : 0; }
   function cancelAnim() { if (anim) { cancelAnimationFrame(anim); anim = 0; } spring = null; }
+  function fetchTurn(target) {
+    // 双页按图片数计算，回弹时只取目标页。下载完成时补位也不能越过用户设定的范围。
+    let left = target > unit ? cache.ahead : 0;
+    for (let k = target; k < units.length && (k === target || left > 0); k++) {
+      for (const i of unitPages(units[k])) {
+        if (k !== target && (left-- <= 0 || active >= 3)) return;
+        const rec = pages[i];
+        if (rec.state === 'idle' && active < 3) start(rec);
+        else if (k === target && rec.loader && 'fetchPriority' in rec.loader) rec.loader.fetchPriority = 'high';
+      }
+    }
+  }
   function animateTo(target, speed) {
     const v = speed == null ? velocity() : speed;
     if (anim) { cancelAnimationFrame(anim); anim = 0; }
@@ -791,6 +905,11 @@ function installLayout(options) {
       if (spring !== s) return;
       const t = (now() - s.t0) / 1000, r = springAt(s, t);
       if ((Math.abs(r[0]) * W < 0.6 && Math.abs(r[1]) * W < 40) || t > 1.2) { anim = 0; spring = null; setPos(target); settle(); return; }
+      // 快速连翻时等目标稳定，再用空闲名额提前取图。解码后的处理仍留到停稳。
+      if (!options.offline && !s.fetched && t >= 0.07 && units[target]) {
+        s.fetched = true;
+        fetchTurn(target);
+      }
       setPos(target + r[0]);
       anim = requestAnimationFrame(step);
     };
@@ -808,7 +927,7 @@ function installLayout(options) {
   function jumpPaged(page) {
     cancelAnim(); resetZoom();
     const k = unitOf[clampPage(page)];
-    unit = goal = k; setPos(k); renderWindow(k); report(); pump(); applyInset();
+    unit = goal = k; setPos(k); renderWindow(k); report(); pump(); applyInset(); scheduleFlush();
   }
   function turnPaged(delta, base) {
     const from = base == null ? goal : base;
@@ -885,6 +1004,7 @@ function installLayout(options) {
     const nextR = Math.max(0, Math.round(Number(rightPx) || 0));
     if (nextB === requestedBottom && nextR === requestedRight) return;
     requestedBottom = nextB; requestedRight = nextR;
+    if (nextB || nextR) pageHint(null);
     updateInsets();
     if (inset || insetR) resetZoom();
     applyInset();
@@ -1042,6 +1162,9 @@ function installLayout(options) {
     // 视口上方的页面高度变化时补偿滚动位置，正在读的画面不跳。
     if (edge + old <= top + 1) scroller.scrollTop = top + next - old;
     else if (edge < top) scroller.scrollTop = edge + (top - edge) * next / old;
+    else return;
+    // 上方慢图改变高度后，滚屏目标也要跟着补偿，否则下一帧就会跳回旧坐标。
+    if (stripSpring) stripGoal = Math.max(0, Math.min(scroller.scrollHeight - H, stripGoal + scroller.scrollTop - top));
   }
   function jumpStrip(page) {
     cancelStripAnim();
@@ -1063,11 +1186,11 @@ function installLayout(options) {
       if (stripSpring !== s) return;
       const t = (now() - s.t0) / 1000, r = springAt(s, t);
       if ((Math.abs(r[0]) < 0.6 && Math.abs(r[1]) < 40) || t > 1.2) {
-        scroller.scrollTop = to; stripAnim = 0; stripSpring = null;
+        scroller.scrollTop = stripGoal; stripAnim = 0; stripSpring = null;
         if (done) done();
         return;
       }
-      scroller.scrollTop = to + r[0];
+      scroller.scrollTop = stripGoal + r[0];
       stripAnim = requestAnimationFrame(step);
     };
     stripAnim = requestAnimationFrame(step);
@@ -1082,10 +1205,11 @@ function installLayout(options) {
     if (track) { track.remove(); track = null; }
     pages.forEach(r => { r.box = null; });
     buildUnits();
-    lastStart = -1; lastEnd = -1; lastSig = ''; shownKey = ''; gesture = null;
+    lastStart = -1; lastEnd = -1; lastSig = ''; shownKey = ''; points.clear(); gesture = null; scheduleFlush();
     root.classList.toggle('jm2-strip', kind() === 'strip');
     root.classList.toggle('jm2-paged', kind() !== 'strip');
     if (kind() === 'strip') {
+      pageHint(null);
       buildStrip();
       anchor = clampPage(page);
       jumpStrip(anchor);
@@ -1097,6 +1221,11 @@ function installLayout(options) {
     }
   }
   let modeChange = 0;
+  function layoutPage() {
+    // 松手后已确定翻页目标。旋转或自动切双页时，沿用这次操作，不能退回旧页。
+    const target = spring && units[spring.target];
+    return target ? unitPages(target)[0] : visibleRange()[0];
+  }
   function setMode(next, request, instant) {
     if (MODES.indexOf(next) < 0 || !mounted) { send('jm2Mode', {ok: false, mode: mode, request: request}); return; }
     stopAuto('mode');
@@ -1104,7 +1233,7 @@ function installLayout(options) {
     const apply = () => {
       // 旋转的即时切换优先于仍在淡出队列里的旧请求。
       if (change !== modeChange) return;
-      const page = kind() === 'strip' ? readingPage() : visibleRange()[0];
+      const page = kind() === 'strip' ? readingPage() : layoutPage();
       mode = next;
       layout(page);
       if (instant) applyInset(true);
@@ -1123,7 +1252,8 @@ function installLayout(options) {
   function onResize() {
     const w = window.innerWidth, h = window.innerHeight;
     if (!mounted || !w || !h || (w === W && h === H)) return;
-    const strip = kind() === 'strip', mark = strip ? stripPosition() : visibleRange()[0];
+    const strip = kind() === 'strip', mark = strip ? stripPosition() : layoutPage();
+    points.clear(); gesture = null;
     W = w; H = h; updateInsets();
     if (strip) syncStripColumn(mark);
     else { clearRendered(); jumpPaged(mark); applyInset(true); }
@@ -1132,15 +1262,25 @@ function installLayout(options) {
   // ---- 手势：轻点分区、跟手拖动、惯性吸附、双指缩放 ----
   const points = new Map();
   let gesture = null;
+  // 使用触摸事件的采样时间，避免主线程忙时成批送达的事件被误算成高速甩动。
+  function sampleTime(g, e) {
+    const stamp = e.timeStamp;
+    if (!Number.isFinite(stamp) || stamp < g.lastStamp) g.useClock = true;
+    if (g.useClock) return Math.max(g.lastTime, now());
+    g.lastStamp = stamp;
+    return g.t0 + stamp - g.firstStamp;
+  }
   function onDown(e) {
-    if (!mounted || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!mounted || suspended || (e.pointerType === 'mouse' && e.button !== 0)) return;
     stopAuto('touch');
     points.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (kind() !== 'strip') { try { root.setPointerCapture(e.pointerId); } catch (_) {} }
     if (points.size === 1) {
       // 按下时不打断正在进行的翻页；确定是拖动才接管，确定是点按就在原动画上改目标。
-      gesture = {type: 'pending', x0: e.clientX, y0: e.clientY, t0: now(), pos0: pos, base: goal, moving: !!anim,
-        samples: [[now(), e.clientX]], tx0: zoom.tx, ty0: zoom.ty, target: e.target};
+      const t0 = now();
+      gesture = {type: 'pending', x0: e.clientX, y0: e.clientY, t0: t0,
+        firstStamp: e.timeStamp, lastStamp: e.timeStamp, lastTime: t0, useClock: !Number.isFinite(e.timeStamp), pos0: pos, base: goal, moving: !!anim,
+        samples: [[t0, e.clientX]], tx0: zoom.tx, ty0: zoom.ty, target: e.target};
     } else if (points.size === 2 && kind() !== 'strip') {
       if (anim || Math.round(pos) !== pos) { cancelAnim(); settle(); }
       if (unit < 0 || unit >= units.length) return;
@@ -1170,13 +1310,14 @@ function installLayout(options) {
       const dx0 = e.clientX - gesture.x0, dy0 = e.clientY - gesture.y0;
       if (kind() === 'strip') { gesture.type = 'scroll'; cancelStripAnim(); }
       else if (zoom.s > 1.01) gesture.type = 'pan';
+      else if (Math.abs(dx0) < Math.abs(dy0) * 0.7 && Math.abs(dy0) < 24) return;
       else gesture.type = Math.abs(dx0) >= Math.abs(dy0) * 0.7 ? 'drag' : 'none';
       if (gesture.type === 'drag' || gesture.type === 'pan') {
-        // 从越过判定距离的这一刻起算位移，画面不会突然跳一下；动画中途接住时从当前位置开始跟手。
+        // 保留第一帧实际位移。只扣起步死区，动画接手和放大平移也从当前画面开始。
+        const dead = 8 / Math.hypot(dx0, dy0);
         cancelAnim();
-        gesture.x0 = e.clientX; gesture.y0 = e.clientY; gesture.pos0 = pos;
+        gesture.x0 += dx0 * dead; gesture.y0 += dy0 * dead; gesture.pos0 = pos;
         gesture.tx0 = zoom.tx; gesture.ty0 = zoom.ty;
-        gesture.samples = [[now(), e.clientX]];
         if (gesture.type === 'drag') prepare(Math.floor(pos) - 1, Math.ceil(pos) + 1);
       }
     }
@@ -1186,14 +1327,19 @@ function installLayout(options) {
       gesture.raw = raw;
       const lo = minPos(), hi = maxPos();
       setPos(raw < lo ? lo - (lo - raw) * 0.3 : raw > hi ? hi + (raw - hi) * 0.3 : raw);
-      gesture.samples.push([now(), e.clientX]);
-      while (gesture.samples.length > 2 && now() - gesture.samples[0][0] > 100) gesture.samples.shift();
+      gesture.lastTime = sampleTime(gesture, e);
+      gesture.samples.push([gesture.lastTime, e.clientX]);
+      while (gesture.samples.length > 2 && gesture.lastTime - gesture.samples[0][0] > 100) gesture.samples.shift();
     } else if (gesture.type === 'pan') {
       zoom.tx = gesture.tx0 + dx; zoom.ty = gesture.ty0 + dy;
       clampZoom(); applyZoom();
     }
   }
   function onUp(e) {
+    // 部分 WebView 会把最后一次位移合并到抬手事件。
+    const point = points.get(e.pointerId);
+    if (e.type === 'pointerup' && point && points.size === 1 && gesture && kind() !== 'strip' &&
+        (gesture.type === 'pending' || gesture.type === 'drag') && point.x !== e.clientX) onMove(e);
     const known = points.delete(e.pointerId);
     if (!known || !gesture) return;
     if (gesture.type === 'pinch') {
@@ -1211,12 +1357,15 @@ function installLayout(options) {
     if (points.size) return;
     const g = gesture;
     gesture = null;
-    if (e.type === 'pointercancel') { restore(g); scheduleFlush(); return; }
+    if (e.type === 'pointercancel') {
+      if (kind() === 'strip') cancelStripAnim();
+      restore(g); scheduleFlush(); return;
+    }
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     if (g.type === 'pending') {
       if (now() - g.t0 < 500 && Math.hypot(dx, dy) <= 8) tap(e.clientX, g.target, g);
       else restore(g);
-    } else if (g.type === 'drag') finishDrag(g);
+    } else if (g.type === 'drag') finishDrag(g, sampleTime(g, e));
     else if (g.type === 'none') restore(g);
     else if (g.type === 'pan' && zoom.s > 1.01) fitCurrent();
     scheduleFlush();
@@ -1224,22 +1373,21 @@ function installLayout(options) {
   // 手势被打断或不算翻页时：动画还在走就让它走完，否则回到最近的一组。
   function restore(g) {
     if (kind() === 'strip' || !g || anim) return;
-    if (Math.round(pos) !== pos) animateTo(g.type === 'drag' ? Math.round(g.pos0) : goal, 0);
+    if (g.type === 'drag') animateTo(g.base, 0);
+    else if (Math.round(pos) !== pos) animateTo(goal, 0);
   }
-  function finishDrag(g) {
+  function finishDrag(g, released) {
     const s = g.samples, last = s[s.length - 1], first = s[0];
-    const v = last[0] > first[0] && now() - last[0] < 120 ? (last[1] - first[1]) / (last[0] - first[0]) : 0;
+    const v = last[0] > first[0] && released - last[0] < 120 ? (last[1] - first[1]) / (last[0] - first[0]) : 0;
     const forward = -dir() * v, speed = forward * 1000 / W;
-    const base = Math.round(g.pos0), raw = g.raw == null ? pos : g.raw;
+    const base = g.moving ? g.base : Math.round(g.pos0), raw = g.raw == null ? pos : g.raw;
     if (base === maxPos() && raw > maxPos() + 0.22 && chapters.next) { animateTo(base, 0); send('jm2Chapter', {delta: 1}); return; }
     if (base === minPos() && base < 0 && raw < minPos() - 0.22 && chapters.prev) { animateTo(base, 0); send('jm2Chapter', {delta: -1}); return; }
-    let target;
-    // 快速甩动也要拖过一小段距离才算翻页，避免轻触时手指抖动误翻。
-    if (Math.abs(v) > 0.3 && Math.abs(pos - base) * W > 24) target = forward > 0 ? Math.floor(pos + 0.001) + 1 : Math.ceil(pos - 0.001) - 1;
-    else if (pos - base > 0.2) target = base + 1;
-    else if (pos - base < -0.2) target = base - 1;
-    else target = base;
-    target = Math.max(minPos(), Math.min(maxPos(), Math.max(base - 1, Math.min(base + 1, target))));
+    // 连续手势只算本次手指位移，不把上次动画剩余的距离当作反向拖动。
+    const distance = (raw - g.pos0) * W;
+    const flick = Math.abs(v) > 0.3 && Math.abs(distance) > Math.max(24, Math.min(42, W * 0.045));
+    const commit = flick ? forward * distance > 0 : Math.abs(distance) > Math.min(W * 0.2, 144);
+    const target = Math.max(minPos(), Math.min(maxPos(), base + (commit ? Math.sign(distance) : 0)));
     // 越过两端的橡皮筋区域时不带速度回弹。
     animateTo(target, pos < minPos() || pos > maxPos() ? 0 : speed);
   }
@@ -1249,7 +1397,7 @@ function installLayout(options) {
       const act = action.getAttribute('data-act');
       if (act === 'retry') {
         const rec = pages[Number(action.getAttribute('data-page'))];
-        if (rec) { rec.tries = 0; rec.state = 'idle'; place(rec); pump(); }
+        if (rec && rec.state === 'error') { rec.tries = 0; rec.state = 'idle'; place(rec); pump(); }
       } else if (act === 'chapter') send('jm2Chapter', {delta: Number(action.getAttribute('data-delta')) < 0 ? -1 : 1});
       restore(g);
       return;
@@ -1261,7 +1409,7 @@ function installLayout(options) {
       return;
     }
     // 关掉点按翻页后，左右区域的单击什么也不做，菜单仍然点中间打开。
-    if (!tapTurn) { restore(g); return; }
+    if (!allowTapTurn()) { restore(g); return; }
     if (kind() === 'strip') { scrollStrip(zone); return; }
     resetZoom();
     turnPaged(zone * dir(), g.moving ? g.base : null);
@@ -1311,9 +1459,14 @@ function installLayout(options) {
 
   // ---- 对外接口 ----
   function suspend() {
-    suspended = true; stopAuto('hidden'); cancelAnim(); cancelStripAnim();
-    held = [];
-    pages.forEach(rec => { if (rec.surface || rec.state === 'loading') release(rec); if (rec.state === 'retry') rec.state = 'idle'; });
+    pageHint(null);
+    suspended = true; releaseFirst(); stopAuto('hidden'); cancelAnim(); cancelStripAnim();
+    points.clear(); gesture = null; held = []; fitQueue = [];
+    if (mounted && kind() !== 'strip' && (pos !== unit || goal !== unit)) {
+      goal = unit; setPos(unit); renderWindow(unit);
+    }
+    resident.forEach(release);
+    pages.forEach(rec => { if (rec.state === 'retry') { clearTimeout(rec.retryTimer); rec.state = 'idle'; } });
   }
   function resume() {
     if (!suspended) return;
@@ -1347,10 +1500,10 @@ function installLayout(options) {
     },
     setAuto: setAuto,
     setCache(value) { if (validCache(value)) { cache = value; pump(); } },
-    setChrome(shown) { chromeShown = !!shown; },
+    setChrome(shown) { chromeShown = !!shown; if (shown) pageHint(null); },
     setBackground(hex) { if (/^#[0-9a-f]{6}$/i.test(hex)) applyBackground(hex); },
     setReduceMotion(value) { reduceMotion = !!value; },
-    setTapTurn(value) { tapTurn = value !== false; },
+    setTapTurn(value) { tapTurn = normalizeTap(value); },
     setInset: setInset,
     suspend: suspend, resume: resume, zipPage: zipPage
   };
@@ -1374,6 +1527,16 @@ function installLayout(options) {
     W = window.innerWidth || W; H = window.innerHeight || H;
     mounted = true;
     layout(anchor);
+    // 章节已通过校验，优先发起首屏请求，不必等到下一帧的预载调度。
+    if (!options.offline && !suspended) {
+      // 双页每次要补两张图，给下一组留更多下载时间。
+      // 预载为零时仍会准备相邻页，也要先让首图起跑。网慢时到点即放行。
+      if (kind() !== 'strip') firstWindow = setTimeout(releaseFirst, kind() === 'spread' ? 200 : 450);
+      for (const i of visiblePages()) {
+        if (active >= 3) break;
+        if (pages[i].state === 'idle') start(pages[i]);
+      }
+    }
     root.addEventListener('pointerdown', onDown);
     root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', onUp);

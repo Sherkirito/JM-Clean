@@ -104,17 +104,17 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         bar));
   })();
 
+  const Host=require(deps[14]).default, daily=require(deps[15]), balance=require(deps[16]);
   function Main(props) {
+    const [loginReady,setReady]=React.useState(false);
     React.useEffect(function(){
       let active=true;
-      RN.AsyncStorage.getItem('loginInfo').then(raw=>{
-        if(!active || !raw)return;
-        const saved=JSON.parse(raw);
-        if(!saved || !saved.username || !saved.password)return;
+      balance.savedLogin().then(saved=>{
+        if(!active || !saved)return;
         return Promise.resolve(props.login(api.API_MEMBER_LOGIN,saved,true)).then(reply=>{
           if(active && reply && reply.code===200)return props.notifications(api.API_API_NOTIFICATIONS_UNREAD,{},true);
         });
-      }).catch(function(){});
+      }).catch(function(){}).then(()=>{if(active)setReady(true);});
       return ()=>{active=false;};
     },[]);
     const tab=(name,title,icon,view,unread)=>el(AdaptiveTabs.Screen,{key:name,name:name,component:view,options:{title:title,tabBarAccessibilityLabel:title,icon:icon,unreadTotal:unread||0}});
@@ -123,9 +123,10 @@ __d(function (global, require, _i, _a, module, exports, deps) {
         tab('Home','首页','home',Home),
         tab('Categories','分类','th-large',Categories),
         tab('Forum','讨论区','comment-dots',Forum),
-        tab('Member','个人中心','user-circle',Member,props.unread)));
+        tab('Member','个人中心','user-circle',Member,props.unread)),
+      el(Host,{navigation:props.navigation,uid:props.uid,coin:props.coin,info:props.info,loginReady,queryBalance:props.queryBalance,dark:global.darkMode==='1'}));
   }
   Object.defineProperty(exports,'__esModule',{value:true});
   exports.default=connect(function(s){const n=s.Notifications.notifications || {};
-    return {unread:s.Member.isLogin ? (Number(n.comic_follow)||0)+(Number(n.site_notice)||0) : 0,darkMode:s.Setting && s.Setting.darkMode};},{login:login,notifications:notifications})(Main);
-},734,[55,2,410,441,803,1652,1871,810,729,2186,731,732,650,1661]);
+    return {uid:daily.user(s.Member),coin:s.Member.memberInfo && s.Member.memberInfo.coin,info:s.Setting && s.Setting.info,unread:s.Member.isLogin ? (Number(n.comic_follow)||0)+(Number(n.site_notice)||0) : 0,darkMode:s.Setting && s.Setting.darkMode};},{login:login,notifications:notifications,queryBalance:balance.refresh})(Main);
+},734,[55,2,410,441,803,1652,1871,810,729,2186,731,732,650,1661,1635,2189,2191]);

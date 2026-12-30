@@ -10,6 +10,11 @@ __d(function(global,require,_i,_a,module,exports,deps){
     function search(url,params,loading,more,refresh){
       return dispatch=>{
         const query=String(params.search_query||'').trim(),key=JSON.stringify([query,params.o||'',params.page||1]);
+        if(!query){
+          dispose();
+          dispatch({type:actions.LOAD_SEARCH_LIST,query:'',sort:'',isLoading:false,isLoadMore:false,isRefreshing:false});
+          return;
+        }
         if(flight && flight.key===key)return flight.task;
         const previous=flight, job={id:++serial,key};
         flight=job;
@@ -43,6 +48,22 @@ __d(function(global,require,_i,_a,module,exports,deps){
     };
   }
   exports.createSearchSession=createSearchSession;
+  // 搜索页可以叠放，按操作顺序读取最新记录，避免返回上一层后覆盖新的关键词。
+  let historyQueue=Promise.resolve();
+  exports.updateHistory=function(storage,change){
+    const task=historyQueue.then(async()=>{
+      const raw=await storage.getItem('searchHistory');
+      let rows;
+      try{rows=JSON.parse(raw);}catch(_){}
+      rows=Array.isArray(rows)?rows.filter(row=>row && typeof row.title==='string').slice(0,5):[];
+      if(!change)return rows;
+      const next=change(rows).slice(0,5);
+      await storage.setItem('searchHistory',JSON.stringify(next));
+      return next;
+    });
+    historyQueue=task.then(()=>{},()=>{});
+    return task;
+  };
   exports.search=createSearchSession().search;
   exports.hotTags=(url,loading)=>auxiliary(url,{},actions.LOAD_HOT_TAGS_LIST,actions.GET_HOT_TAGS_LIST,'hotTagsList','isHotTagsLoading',loading);
   exports.randomRecommend=(url,params,loading)=>auxiliary(url,params,actions.LOAD_RANDOM_ROCOMMEND_LIST,actions.GET_RANDOM_RECOMMEND_LIST,'randomRecommendList','isRandomRecommendLoading',loading);

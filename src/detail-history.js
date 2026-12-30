@@ -50,6 +50,129 @@ __d(function(g, r, i, a, m, e, d) {
             break;
         }
     }
+    const history = r(d[18]);
+    // 操作栏按书号挂载。即使切换了详情页，旧弹窗也不能重置另一本书。
+    class ReadBar extends f.Component {
+        constructor(props) {
+            super(props);
+            this.state = { ready: false, resetting: history.isResetting(props.bookKey) };
+            this.revision = 0;
+        }
+        componentDidMount() {
+            this.live = true;
+            this.offHistory = history.subscribe((_, book) => {
+                if (!book || book === this.props.bookKey) this.load();
+            });
+            this.offReset = history.subscribeReset((book, busy, success) => {
+                if (book !== this.props.bookKey) return;
+                ++this.revision;
+                this.dialog = null;
+                if (busy) {
+                    this.setState({ resetting: true });
+                } else if (success) {
+                    this.setState({ ready: true, resetting: false, latest: null, hasProgress: false, error: false });
+                    const { navigation, historyChapter } = this.props;
+                    // 导航栈退出期间可能不能再写参数，不能把已提交的重置误报为失败。
+                    if (historyChapter && navigation && navigation.setParams) {
+                        try { navigation.setParams({ historyChapter: undefined }); } catch (_) {}
+                    }
+                } else {
+                    this.setState({ resetting: false });
+                    if (!this.state.ready) this.load();
+                }
+            });
+            this.load();
+        }
+        componentWillUnmount() {
+            this.live = false;
+            this.offHistory();
+            this.offReset();
+        }
+        async load() {
+            const { bookKey, historyChapter } = this.props;
+            if (history.isResetting(bookKey)) return;
+            const revision = ++this.revision;
+            try {
+                const [raw, stored, episode] = await Promise.all([
+                    p.AsyncStorage.getItem("series_history_" + bookKey),
+                    p.AsyncStorage.getItem("series_latest_view_" + bookKey),
+                    p.AsyncStorage.getItem("last_viewed_chapter_" + bookKey)
+                ]);
+                let marks;
+                try { marks = JSON.parse(raw); } catch (_) {}
+                const visited = marks && Array.isArray(marks[0]) && marks[0].length > 0;
+                // 本机记录的路由可能长时间留在导航栈中，只信任仍存在的索引。
+                const latest = /^[1-9]\d{0,20}$/.test(stored) ? stored : historyChapter ? await history.latestChapter(bookKey) : null;
+                if (this.live && revision === this.revision) {
+                    this.setState({ ready: true, error: false, latest, hasProgress: !!(latest || visited || episode) });
+                }
+            } catch (_) {
+                if (this.live && revision === this.revision) {
+                    this.setState({ ready: true, error: true, latest: null, hasProgress: false });
+                }
+            }
+        }
+        confirmReset() {
+            const { bookKey, data } = this.props;
+            if (!this.live || this.dialog || !this.state.hasProgress || history.isResetting(bookKey)) return;
+            const dialog = this.dialog = {};
+            const dismiss = () => { if (this.dialog === dialog) this.dialog = null; };
+            const confirm = async () => {
+                if (!this.live || this.dialog !== dialog) return;
+                dismiss();
+                const chapters = Array.isArray(data.series) ? data.series.map(row => row && row.id) : [];
+                // 旧版安卓桥在弹窗关闭后可能等到下一次触摸才送出存储或界面更新。
+                // 只在重置期间保持桥接事件，最后一次回调送出结果后即停止。
+                let finished = false;
+                const pulse = setInterval(() => {
+                    if (finished) clearInterval(pulse);
+                }, 64);
+                try {
+                    await history.resetBook(bookKey, chapters, data.id);
+                } catch (_) {
+                    p.Alert.alert("重置失败", "无法重置本书的阅读进度，请重试。");
+                    return;
+                } finally {
+                    finished = true;
+                }
+                p.ToastAndroid.show("已重置本书阅读进度", p.ToastAndroid.SHORT);
+            };
+            p.Alert.alert("重置进度", "将清除本书所有章节的阅读进度、已读标记和本机观看记录。\n\n收藏和已下载的内容会保留。", [
+                { text: "取消", style: "cancel", onPress: dismiss },
+                { text: "确认重置", onPress: confirm }
+            ], { cancelable: true, onDismiss: dismiss });
+        }
+        render() {
+            const { data, bookKey, historyChapter, openLocalChapter, handleModal } = this.props;
+            const { ready, resetting, error, latest, hasProgress } = this.state;
+            const series = Array.isArray(data.series) ? data.series : [];
+            const local = data.offline ? series.filter(row => ["ready", "locked"].includes(row.localRow.state)) : null;
+            const resume = latest && (!local || local.some(row => String(row.id) === String(latest)));
+            const title = !ready ? "正在读取进度" : error ? "读取进度失败，点此重试" : resume ? "继续阅读" :
+                local && !local.length ? "查看下载" : "开始阅读";
+            const disabled = !ready || resetting;
+            const read = () => {
+                if (!this.live || disabled || history.isResetting(bookKey) || latest !== this.state.latest) return;
+                if (error) return this.load();
+                if (local) {
+                    const item = local.find(row => String(row.id) === String(latest)) || local[0] || series[0];
+                    openLocalChapter(item, false);
+                    return;
+                }
+                if (data.is_aids && !data.purchased) return handleModal();
+                const first = series.find(row => Number(row.sort || row.episode) === 1) || series[0];
+                const params = { id: latest || (first && first.id) || data.id };
+                if (historyChapter && resume) params.fromHistory = true;
+                w.navigate("Chapter", params);
+            };
+            const button = (label, onPress, style) => f.default.createElement(p.TouchableOpacity, {
+                accessibilityRole: "button", accessibilityLabel: label, disabled, onPress, style
+            }, f.default.createElement(p.Text, { style: I.readButton }, label));
+            return f.default.createElement(p.View, { style: I.readBar },
+                button(title, read, I.readAction),
+                (hasProgress || resetting) && button(resetting ? "正在重置" : "重置进度", () => this.confirmReset(), [I.readAction, I.readDivider]));
+        }
+    }
     var k = function(_0x1dfeea) {
         (0, u.default)(_0x307838, _0x1dfeea);
         var _0x33f9a0, _0x506c28, _0x538512 = (_0x33f9a0 = _0x307838, _0x506c28 = function() {
@@ -75,27 +198,7 @@ __d(function(g, r, i, a, m, e, d) {
             (0, o.default)(this, _0x307838);
             for (var _0x41f3ec = arguments.length, _0x1f74d5 = new Array(_0x41f3ec), _0x178ff0 = 0; _0x178ff0 < _0x41f3ec; _0x178ff0++) _0x1f74d5[_0x178ff0] = arguments[_0x178ff0];
             return (_0x1cd02e = _0x538512.call.apply(_0x538512, [ this ].concat(_0x1f74d5))).state = {
-                currentStorage: [],
-                latestViewId: 0,
                 modalVisible: !1
-            }, _0x1cd02e.getHistoryData = async function() {
-                const data = _0x1cd02e.props.data, id = data && (Number(data.series_id) > 0 ? data.series_id : data.id);
-                if (!id) return;
-                const rev = (_0x1cd02e.historyRevision || 0) + 1;
-                _0x1cd02e.historyRevision = rev;
-                try {
-                    const values = await p.AsyncStorage.multiGet([ "series_history_" + id, "series_latest_view_" + id ]);
-                    let visited = {};
-                    try {
-                        visited = JSON.parse(values[0][1]) || {};
-                    } catch (_) {}
-                    _0x1cd02e._isMounted && rev === _0x1cd02e.historyRevision && _0x1cd02e.setState({
-                        currentStorage: Array.isArray(visited[0]) ? visited[0] : [],
-                        latestViewId: /^[1-9]\d*$/.test(values[1][1])?values[1][1]:_0x1cd02e.props.historyChapter || 0, historyBook:String(id),historyError:false
-                    });
-                } catch (_) {
-                    if(_0x1cd02e._isMounted && rev===_0x1cd02e.historyRevision)_0x1cd02e.setState({historyBook:String(id),historyError:true,latestViewId:0});
-                }
             }, _0x1cd02e.handleModal = function() {
                 _0x1cd02e.props.handleModal();
             }, _0x1cd02e.coinBuyComics = function() {
@@ -124,46 +227,11 @@ __d(function(g, r, i, a, m, e, d) {
             }, _0x1cd02e;
         }
         return (0, l.default)(_0x307838, [ {
-            key: "componentDidMount",
-            value: function() {
-                this._isMounted = !0, this.removeHistoryListener = r(d[18]).subscribe(this.getHistoryData), 
-                this.getHistoryData();
-            }
-        }, {
-            key: "componentDidUpdate",
-            value: function(prev) {
-                prev.data && this.props.data && prev.data.id !== this.props.data.id && this.getHistoryData();
-            }
-        }, {
-            key: "componentWillUnmount",
-            value: function() {
-                this._isMounted = !1, this.removeHistoryListener && this.removeHistoryListener();
-            }
-        }, {
             key: "render",
             value: function() {
                 var _0x12ebf6 = this.props, _0x37adca = _0x12ebf6.data, _0x10989d = _0x12ebf6.preview_image, _0x4f7b15 = _0x12ebf6.Setting, _0xd00240 = _0x12ebf6.backgroundHeight;
-                const book=_0x37adca,bookKey=String(Number(book.series_id)>0?book.series_id:book.id);
-                const available=book.offline?book.series.filter(item=>['ready','locked'].includes(item.localRow.state)):null;
-                const pending=this.state.historyBook!==bookKey,latest=!pending && this.state.latestViewId && (!available || available.some(item=>String(item.id)===String(this.state.latestViewId))) && this.state.latestViewId;
-                const readButton=(title,restart)=>f.default.createElement(p.TouchableOpacity,{
-                    accessibilityRole:'button',accessibilityLabel:title,disabled:pending,style:[I.readAction,restart && I.readDivider],
-                    onPress:()=>{
-                        if(this.state.historyError){this.getHistoryData();return;}
-                        if(available){
-                            const item=(!restart && available.find(row=>String(row.id)===String(latest))) || available[0] || book.series[0];
-                            this.props.openLocalChapter(item,restart);return;
-                        }
-                        if(book.is_aids && !book.purchased){this.handleModal();return;}
-                        const series=Array.isArray(book.series)?book.series:[];
-                        const first=series.find(item=>Number(item.sort||item.episode)===1)||series[0];
-                        const id=(!restart && latest) || (first && first.id) || book.id;
-                        const params={id};
-                        if(restart)params.restartChapter=String(id);
-                        if(this.props.historyChapter)params.fromHistory=true;
-                        w.navigate('Chapter',params);
-                    }
-                },f.default.createElement(p.Text,{style:I.readButton},title));
+                const bookKey = String(Number(_0x37adca.series_id) > 0 ? _0x37adca.series_id : _0x37adca.id);
+                const bar = f.default.createElement(ReadBar, Object.assign({}, this.props, { key: bookKey, bookKey }));
                 return this.props.splitPane ? f.default.createElement(p.View, {
                     style: {
                         flex: 1,
@@ -222,9 +290,7 @@ __d(function(g, r, i, a, m, e, d) {
                     style: I.authorContainer
                 }, f.default.createElement(p.Text, {
                     style: I.author
-                }, _0x37adca.author)))), f.default.createElement(p.View, {
-                    style: I.readBar
-                }, readButton(pending ? "正在读取进度" : this.state.historyError ? "读取进度失败，点此重试" : latest ? "继续阅读" : available && !available.length ? "查看下载" : "开始阅读", !1), !!latest && readButton("从头开始", !0))) : f.default.createElement(p.ImageBackground, {
+                }, _0x37adca.author)))), bar) : f.default.createElement(p.ImageBackground, {
                     style: [ I.imageBackground, {
                         height: _0xd00240
                     } ],
@@ -264,9 +330,7 @@ __d(function(g, r, i, a, m, e, d) {
                     style: I.authorContainer
                 }, f.default.createElement(p.Text, {
                     style: I.author
-                }, _0x37adca.author))), f.default.createElement(p.View,{style:I.readBar},
-                    readButton(pending?'正在读取进度':this.state.historyError?'读取进度失败，点此重试':latest?'继续阅读':available && !available.length?'查看下载':'开始阅读',false),
-                    !!latest && readButton('从头开始',true)))));
+                }, _0x37adca.author))), bar)));
             }
         } ]), _0x307838;
     }(f.Component), I = p.StyleSheet.create({

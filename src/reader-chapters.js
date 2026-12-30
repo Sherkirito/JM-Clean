@@ -1,6 +1,6 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   const React=require(deps[0]),RN=require(deps[1]),colors=require(deps[2]).colors,el=React.createElement;
-  const lang=require(deps[3]).lang,layout=require(deps[4]),size=10,groupWidth=88;
+  const lang=require(deps[3]).lang,layout=require(deps[4]),history=require(deps[5]),size=10,groupWidth=88;
   function Chapters({chapter,onSelect}){
     const m=layout.useLayout(false),cols=m.readerSideDrawer?3:m.width>=600?4:2,itemWidth=(100/cols)+'%';
     const series=Array.isArray(chapter.series)?chapter.series:[];
@@ -10,10 +10,18 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const groups=React.useMemo(()=>Array.from({length:Math.ceil(series.length/size)},(_,i)=>i),[series.length]);
     const dark=global.darkMode==='1',ink=dark?colors.textPrimaryDark:colors.main,muted=dark?'#aaa':colors.tertiary;
     React.useEffect(()=>{
-      let live=true;
-      RN.AsyncStorage.getItem('series_history_'+(Number(chapter.series_id)>0?chapter.series_id:chapter.id)).then(raw=>{
-        const v=JSON.parse(raw);if(live && v && Array.isArray(v[0]))setVisited(new Set(v[0].map(String)));
-      }).catch(()=>{});return ()=>{live=false;};
+      let live=true,revision=0;
+      const key='series_history_'+(Number(chapter.series_id)>0?chapter.series_id:chapter.id);
+      function load(){
+        const n=++revision;
+        RN.AsyncStorage.getItem(key).then(raw=>{
+          let v=null;try{v=JSON.parse(raw);}catch(_){}
+          if(live && revision===n)setVisited(new Set(v && Array.isArray(v[0])?v[0].map(String):[]));
+        }).catch(()=>{});
+      }
+      load();
+      const off=history && typeof history.subscribe==='function'?history.subscribe(load):null;
+      return ()=>{live=false;if(off)off();};
     },[chapter.id]);
     if(!series.length)return el(RN.Text,{style:{color:muted,padding:18}},lang('当前为单篇，没有其他章节'));
     const start=group*size;
@@ -39,4 +47,4 @@ __d(function(global,require,_i,_a,module,exports,deps){
         })));
   }
   Object.defineProperty(exports,'__esModule',{value:true});exports.default=Chapters;
-},2166,[55,2,729,651,2186]);
+},2166,[55,2,729,651,2186,2161]);

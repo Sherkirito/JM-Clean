@@ -4,7 +4,7 @@ __d(function(g, r, i, a, m, e, d) {
         value: !0
     }), e.default = void 0;
     var n = t(r(d[1])), o = t(r(d[2])), l = t(r(d[3])), s = t(r(d[4])), u = t(r(d[5])), f = A(r(d[6])), c = r(d[7]), h = t(r(d[8])), p = r(d[9]), b = r(d[10]), y = r(d[11]), v = r(d[12]), S = r(d[13]), w = t(r(d[14])), C = t(r(d[15])), x = t(r(d[16])), E = t(r(d[17])), R = t(r(d[18])), T = t(r(d[19])), k = t(r(d[20])), _ = t(r(d[21])), B = t(r(d[22])), M = t(r(d[23])), D = t(r(d[24])), V = t(r(d[25])), I = (t(r(d[26])), 
-    t(r(d[27]))), O = A(r(d[28])), P = t(r(d[29])), W = r(d[30]), z = t(r(d[31])), layout = r(d[33]);
+    t(r(d[27]))), O = A(r(d[28])), P = t(r(d[29])), W = r(d[30]), daily = r(d[31]), layout = r(d[33]);
     function ignoreScroll() {}
     function j(_0x1bffc8) {
         if ("function" != typeof WeakMap) return null;
@@ -88,14 +88,6 @@ __d(function(g, r, i, a, m, e, d) {
                 _0x35ddfd.setState({
                     isDragging: _0x37e808
                 });
-            }, _0x35ddfd.openSignList = function() {
-                _0x35ddfd.setState({
-                    signListVisible: !0
-                });
-            }, _0x35ddfd.toggleModal = function() {
-                _0x35ddfd.setState({
-                    signListVisible: !_0x35ddfd.state.signListVisible
-                });
             }, _0x35ddfd.initData = function() {
                 var _0x4cab93 = _0x35ddfd.props.login;
                 c.AsyncStorage.getItem("loginInfo").then(function(_0x564078) {
@@ -140,39 +132,15 @@ __d(function(g, r, i, a, m, e, d) {
                 isRefreshing: !1,
                 favOnEnd: !1,
                 isDragging: !1,
-                signListVisible: !1,
+                activeTab: 0,
                 logoutRefreshing: !1
             }, _0x35ddfd.parallax = f.default.createRef(), _0x35ddfd;
         }
         return (0, o.default)(_0x4a8f87, [ {
             key: "componentDidMount",
             value: function() {
-                for (var _0x327488 = "5|3|1|2|4".split("|"), _0x511b9c = 0; ;) {
-                    switch (_0x327488[_0x511b9c++]) {
-                      case "1":
-                        this._unsubscribe = _0x1b520a.addListener("focus", this.toggleStatusBar), this.props.Member.isLogin || this.initData();
-                        continue;
-
-                      case "2":
-                        var _0x950cd7 = this.props.Notifications, _0x11e639 = (null == _0x950cd7 || null == (_0x388568 = _0x950cd7.notifications) ? void 0 : _0x388568.comic_follow) + (null == _0x950cd7 || null == (_0xd3da0b = _0x950cd7.notifications) ? void 0 : _0xd3da0b.site_notice) || 0;
-                        continue;
-
-                      case "3":
-                        var _0x1b520a = this.props.navigation;
-                        continue;
-
-                      case "4":
-                        setTimeout(function() {
-                            _0x11e639 > 0 && _0x2177e1.stickyParallax.goToPage(2);
-                        }, 1e3);
-                        continue;
-
-                      case "5":
-                        var _0x388568, _0xd3da0b, _0x2177e1 = this;
-                        continue;
-                    }
-                    break;
-                }
+                this._unsubscribe = this.props.navigation.addListener("focus", this.toggleStatusBar);
+                if (!this.props.Member.isLogin) this.initData();
             }
         }, {
             key: "componentWillUnmount",
@@ -190,7 +158,7 @@ __d(function(g, r, i, a, m, e, d) {
         }, {
             key: "render",
             value: function() {
-                var _0x59447a, _0x301e4c, _0x3a271f = this, _0x114d65 = this.state, _0x157f45 = _0x114d65.showStatusBar, _0x4316c6 = _0x114d65.isDragging, _0x3a7e8d = _0x114d65.signListVisible, _0x406b08 = _0x114d65.isRefreshing, _0x3b0dde = _0x114d65.logoutRefreshing, _0xff0070 = this.props, _0x4e2045 = _0xff0070.Member, _0x1a861f = _0xff0070.Setting, _0x1c6dde = _0xff0070.Logout, _0x3a7c8a = _0xff0070.Notifications, _0x57cea8 = (null == _0x3a7c8a || null == (_0x59447a = _0x3a7c8a.notifications) ? void 0 : _0x59447a.comic_follow) + (null == _0x3a7c8a || null == (_0x301e4c = _0x3a7c8a.notifications) ? void 0 : _0x301e4c.site_notice) || 0;
+                var _0x59447a, _0x301e4c, _0x3a271f = this, _0x114d65 = this.state, _0x157f45 = _0x114d65.showStatusBar, _0x4316c6 = _0x114d65.isDragging, _0x406b08 = _0x114d65.isRefreshing, _0x3b0dde = _0x114d65.logoutRefreshing, _0xff0070 = this.props, _0x4e2045 = _0xff0070.Member, _0x1a861f = _0xff0070.Setting, _0x1c6dde = _0xff0070.Logout, _0x3a7c8a = _0xff0070.Notifications, _0x57cea8 = (null == _0x3a7c8a || null == (_0x59447a = _0x3a7c8a.notifications) ? void 0 : _0x59447a.comic_follow) + (null == _0x3a7c8a || null == (_0x301e4c = _0x3a7c8a.notifications) ? void 0 : _0x301e4c.site_notice) || 0;
                 return f.default.createElement(c.View, {
                     style: {
                         flex: 1
@@ -207,8 +175,8 @@ __d(function(g, r, i, a, m, e, d) {
                     hidden: !1
                 }), _0x3b0dde ? f.default.createElement(P.default, null) : f.default.createElement(h.default, {
                     snapToEdge: !1,
-                    onRef: function(_0x3792a0) {
-                        _0x3a271f.stickyParallax = _0x3792a0;
+                    onChangeTab: function(tab) {
+                        if(tab.i!==_0x3a271f.state.activeTab)_0x3a271f.setState({activeTab:tab.i});
                     },
                     scrollRef: function(_0x371435) {
                         _0x3a271f.parallax = _0x371435;
@@ -244,7 +212,7 @@ __d(function(g, r, i, a, m, e, d) {
                         })
                     }, {
                         title: "本地下载",
-                        content: this.renderContent(r(d[32]).Books,{navigation:this.props.navigation})
+                        content: this.renderContent(r(d[32]).Books,{navigation:this.props.navigation,active:this.state.activeTab===2})
                     }, {
                         content: this.renderContent(R.default),
                         icon: f.default.createElement(c.View, {
@@ -276,7 +244,8 @@ __d(function(g, r, i, a, m, e, d) {
                     }, {
                         title: (0, W.lang)("簽到活動"),
                         content: this.renderContent(_.default, {
-                            openSignList: this.openSignList
+                            active: this.state.activeTab===6,
+                            uid: daily.user(_0x4e2045), info: _0x1a861f.info, dark: g.darkMode==="1"
                         })
                     }, {
                         title: (0, W.lang)("標籤收藏"),
@@ -305,10 +274,7 @@ __d(function(g, r, i, a, m, e, d) {
                     tabTextContainerActiveStyle: U.tabTextContainerActiveStyle,
                     tabsContainerBackgroundColor: "#323232",
                     tabsWrapperStyle: U.tabsWrapper
-                }), f.default.createElement(z.default, {
-                    isVisible: _0x3a7e8d,
-                    toggleModal: this.toggleModal
-                }), null));
+                })));
             }
         } ]), _0x4a8f87;
     }(f.Component), F = (0, p.connect)(function(_0x39be99) {
@@ -369,4 +335,4 @@ __d(function(g, r, i, a, m, e, d) {
             fontWeight: "bold"
         }
     });
-}, 1871, [ 1, 155, 156, 157, 159, 162, 55, 2, 1872, 410, 731, 1425, 1918, 729, 718, 1919, 2017, 2021, 2022, 2024, 2025, 2033, 2162, 2037, 2038, 2039, 1629, 730, 650, 805, 651, 1635, 2185, 2186 ]);
+}, 1871, [ 1, 155, 156, 157, 159, 162, 55, 2, 1872, 410, 731, 1425, 1918, 729, 718, 1919, 2017, 2021, 2022, 2024, 2025, 2033, 2162, 2037, 2038, 2039, 1629, 730, 650, 805, 651, 2189, 2185, 2186 ]);

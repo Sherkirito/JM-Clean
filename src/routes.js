@@ -120,92 +120,43 @@ __d(function (g, r, i, a, m, e, d) {
         });
       function _0x32e145(_0xabc270) {
         var _0x5cb6a7;
-        return (0, c.default)(this, _0x32e145), (_0x5cb6a7 = _0x32115b.call(this, _0xabc270)).getJson = function () {
-          var _0x1c6a87, _0x3ccb82, _0x4eb2ba, _0x3fbb4f, _0x177321, _0x1d1c39, _0x556b49, _0x3cf29a, _0x15d06e, _0x34894c, _0x468ace, _0xfb4530, _0x23ac3c, _0x4cabd0, _0x44ff73, _0x3a0ca0, _0x4f985c, _0x19a92e, _0x324494;
-          return n.default.async(function (_0x1d8b50) {
-            for (;;) switch (_0x1d8b50.prev = _0x1d8b50.next) {
-              case 0:
-                return _0x1c6a87 = r(d[46]), _0x3ccb82 = r(d[47]), _0x4eb2ba = _0x5cb6a7.props.setting, _0x3fbb4f = "X+bnzYIcwF6C7Rd3T7njPJLfjj9zZ8cjZLDHt10gr5KRyGL0ZEEK8JwnEl7G31UbOtnvpArHCA3Gv//xNGp9Sn0FgPyf7sYaFCWD42lBTXNhaCAD4gcjiQ64Sj8jSDXMkt+OP3NnxyNksMe3XSCvkpHIYvRkQQrwnCcSXsbfVRs62e+kCscIDca///E0an1KfQWA/J/uxhoUJYPjaUFNc7eu20aqoYuVwMA3f3NRKNKjrYjG/nhAP5ImT6s0H35KucUpxUMjsOti1ZiQOYOPCt04ps7hVh9CC2B2O6sBxsCUq4pURkdO12lotOBYTFdoJHfuEObqJPdJ35dpkTn9UpKYuFlfV9VIEgxt6IiEeQ7BXqzRE0FmHAa/80RXBPLgaILeSIS96Q/cv+WuDd3/e8Y+V7SwYtcgbZNE4LTkZVCKaasX9FhyUymIvcB6sZ31szgdk5b3c+0BEQUxSWSt30qHrWnu877BtA2Lhne8n1Y=", _0x177321 = _0x3ccb82.enc.Utf8.parse(_0x1c6a87("diosfjckwpqpdfjkvnqQjsik")), _0x1d1c39 = {}, _0x556b49 = {}, _0x3cf29a = function (_0x4e2052) {
-                  try {
-                    if (!_0x4e2052 || "string" != typeof _0x4e2052) return null;
-                    var _0x85e75d = _0x4e2052.trim().replace(/^\uFEFF/, ""),
-                      _0x25f592 = _0x3ccb82.AES.decrypt(_0x85e75d, _0x177321, {
-                        mode: _0x3ccb82.mode.ECB,
-                        padding: _0x3ccb82.pad.Pkcs7
-                      }).toString(_0x3ccb82.enc.Utf8);
-                    const source=_0x25f592 && JSON.parse(_0x25f592);
-                    return source && lines.order(source.Server).length && lines.order(source.Setting).length ? source : null;
-                  } catch (_0x5049b7) {
-                    return null;
-                  }
-                }, _0x15d06e = function (url) {
-                  return new Promise(function(resolve,reject){
-                    if(!_0x5cb6a7._isMounted)return reject(new Error("已退出"));
-                    const xhr=new XMLHttpRequest();
-                    _0x5cb6a7.bootstrapRequest=xhr;
-                    xhr.open("GET",url,true);
-                    xhr.timeout=3000;
-                    xhr.onload=function(){resolve({ok:xhr.status===200,status:xhr.status,text:()=>Promise.resolve(xhr.responseText)});};
-                    xhr.onabort=xhr.ontimeout=xhr.onerror=function(){reject(new Error("线路配置暂时无法读取"));};
-                    xhr.send();
-                  });
-                }, _0x34894c = function (_0x238a4f) {
-                  var _0x111775, _0x1d17b0, _0xf61640, _0x3cfaab, _0x3dae49, _0x427b11;
-                  return n.default.async(function (_0x24367e) {
-                    for (;;) switch (_0x24367e.prev = _0x24367e.next) {
-                      case 0:
-                        return _0x111775 = new Date(), _0x1d17b0 = "" + _0x111775.getFullYear() + (_0x111775.getMonth() + 1) + _0x111775.getDate(), _0xf61640 = _0x238a4f + "?time=" + _0x1d17b0, _0x24367e.prev = 3, _0x24367e.next = 6, n.default.awrap(_0x15d06e(_0xf61640));
-                      case 6:
-                        if (!(_0x3cfaab = _0x24367e.sent).ok || 200 !== _0x3cfaab.status) {
-                          _0x24367e.next = 13;
-                          break;
-                        }
-                        return _0x24367e.next = 10, n.default.awrap(_0x3cfaab.text());
-                      case 10:
-                        return _0x3dae49 = _0x24367e.sent, _0x427b11 = _0x3cf29a(_0x3dae49), _0x24367e.abrupt("return", _0x427b11);
-                      case 13:
-                        _0x24367e.next = 17;
-                        break;
-                      case 15:
-                        _0x24367e.prev = 15, _0x24367e.t0 = _0x24367e.catch(3);
-                      case 17:
-                        return _0x24367e.abrupt("return", null);
-                      case 18:
-                      case "end":
-                        return _0x24367e.stop();
-                    }
-                  }, null, null, [[3, 15]], Promise);
-                }, _0x1d8b50.prev = 11, _0x1d8b50.next = 14, n.default.awrap(lines.ready.then(()=>S.AsyncStorage.getItem("shunt")).catch(()=>null));
-              case 14:
-                return _0x468ace = _0x1d8b50.sent, parseInt(_0x468ace, 10) > 1 && (_0x1d1c39 = {
-                  app_shunt: parseInt(_0x468ace, 10)
-                }), _0x556b49 = _0x3cf29a(_0x3fbb4f), _0x1d8b50.next = 19, n.default.awrap(_0x34894c("https://rup4a04-c02.tos-cn-hongkong.bytepluses.com/newsvr-2025.txt"));
-              case 19:
-                if (_0xfb4530 = _0x1d8b50.sent, _0x23ac3c = _0xfb4530, g.api_source = "A", _0x23ac3c) {
-                  _0x1d8b50.next = 28;
-                  break;
-                }
-                return _0x1d8b50.next = 25, n.default.awrap(_0x34894c("https://rup4a04-c01.tos-ap-southeast-1.bytepluses.com/newsvr-2025.txt"));
-              case 25:
-                _0x4cabd0 = _0x1d8b50.sent, _0x23ac3c = _0x4cabd0, g.api_source = "B";
-              case 28:
-                if (_0x23ac3c) {
-                  _0x1d8b50.next = 34;
-                  break;
-                }
-                return _0x1d8b50.next = 31, n.default.awrap(_0x34894c("https://rup4a04-c03.tos-cn-beijing.bytepluses.com.cn/newsvr-2025.txt"));
-              case 31:
-                _0x44ff73 = _0x1d8b50.sent, _0x23ac3c = _0x44ff73, g.api_source = "C";
-              case 34:
-                _0x23ac3c || (_0x23ac3c = _0x556b49, g.api_source = "back"), _0x23ac3c && _0x23ac3c.Server && _0x23ac3c.Server.length > 0 && lines.configure(_0x23ac3c), _0x4eb2ba(X.API_APP_SETTING, _0x1d1c39, !0), _0x1d8b50.next = 43;
-                break;
-              case 39:
-                _0x1d8b50.prev = 39, _0x1d8b50.t0 = _0x1d8b50.catch(11), _0x556b49 && _0x556b49.Server && _0x556b49.Server.length > 0 && lines.configure(_0x556b49), _0x4eb2ba(X.API_APP_SETTING, _0x1d1c39, !0);
-              case 43:
-              case "end":
-                return _0x1d8b50.stop();
+        return (0, c.default)(this, _0x32e145), (_0x5cb6a7 = _0x32115b.call(this, _0xabc270)).getJson = async function () {
+          const bootstrap=r(d[53]),md5=r(d[46]),codec=r(d[47]);
+          const key = codec.enc.Utf8.parse(md5("diosfjckwpqpdfjkvnqQjsik"));
+          function parseConfig(raw) {
+            try {
+              if (!raw || "string" != typeof raw) return null;
+              var text = raw.trim().replace(/^\uFEFF/, ""),
+                json = codec.AES.decrypt(text, key, {
+                  mode: codec.mode.ECB,
+                  padding: codec.pad.Pkcs7
+                }).toString(codec.enc.Utf8);
+              const source=json && JSON.parse(json);
+              return source && lines.order(source.Server).length && lines.order(source.Setting).length ? source : null;
+            } catch (_) {
+              return null;
             }
-          }, null, null, [[11, 39]], Promise);
+          }
+          const builtIn="X+bnzYIcwF6C7Rd3T7njPJLfjj9zZ8cjZLDHt10gr5KRyGL0ZEEK8JwnEl7G31UbOtnvpArHCA3Gv//xNGp9Sn0FgPyf7sYaFCWD42lBTXNhaCAD4gcjiQ64Sj8jSDXMkt+OP3NnxyNksMe3XSCvkpHIYvRkQQrwnCcSXsbfVRs62e+kCscIDca///E0an1KfQWA/J/uxhoUJYPjaUFNc7eu20aqoYuVwMA3f3NRKNKjrYjG/nhAP5ImT6s0H35KucUpxUMjsOti1ZiQOYOPCt04ps7hVh9CC2B2O6sBxsCUq4pURkdO12lotOBYTFdoJHfuEObqJPdJ35dpkTn9UpKYuFlfV9VIEgxt6IiEeQ7BXqzRE0FmHAa/80RXBPLgaILeSIS96Q/cv+WuDd3/e8Y+V7SwYtcgbZNE4LTkZVCKaasX9FhyUymIvcB6sZ31szgdk5b3c+0BEQUxSWSt30qHrWnu877BtA2Lhne8n1Y=";
+          const [preferred,shunt]=await Promise.all([bootstrap.preferred(),
+            S.AsyncStorage.getItem('shunt').catch(()=>null),lines.ready]);
+          if(!_0x5cb6a7._isMounted)return;
+          const date=new Date(),suffix='?time='+date.getFullYear()+(date.getMonth()+1)+date.getDate();
+          const urls=[
+            'https://rup4a04-c02.tos-cn-hongkong.bytepluses.com/newsvr-2025.txt',
+            'https://rup4a04-c01.tos-ap-southeast-1.bytepluses.com/newsvr-2025.txt',
+            'https://rup4a04-c03.tos-cn-beijing.bytepluses.com.cn/newsvr-2025.txt'
+          ].map(url=>url+suffix);
+          const request=bootstrap.start(urls,parseConfig,preferred);
+          _0x5cb6a7.bootstrapRequest=request;
+          const result=await request;
+          if(!_0x5cb6a7._isMounted || _0x5cb6a7.bootstrapRequest!==request)return;
+          _0x5cb6a7.bootstrapRequest=null;
+          const source=result?result.source:parseConfig(builtIn);
+          g.api_source=result?'ABC'[result.index]:'back';
+          if(source)lines.configure(source);
+          const line=parseInt(shunt,10);
+          _0x5cb6a7.props.setting(X.API_APP_SETTING,line>1?{app_shunt:line}:{},true);
         }, _0x5cb6a7.errorHandler = function (_0x5a6ad8, _0x493bb3) {
           console.log('JM_FATAL:', String(_0x5a6ad8 && (_0x5a6ad8.stack || _0x5a6ad8.message || _0x5a6ad8)));
           if(!_0x493bb3 || _0x5cb6a7.fatalAlert)return;
@@ -417,4 +368,4 @@ __d(function (g, r, i, a, m, e, d) {
       setting: _.setting
     })(me);
   e.default = Se;
-}, 439, [1, 440, 58, 155, 156, 157, 159, 162, 55, 2, 441, 565, 647, 734, 2047, 2049, 2182, 2051, 2052, 2053, 2054, 2101, 1871, 2108, 1661, 2111, 2112, 2113, 2114, 2125, 2126, 2135, 825, 2146, 1640, 650, 607, 2147, 1628, 2153, 2154, 648, 2156, 410, 649, 651, 679, 683, 2158, 2170, 2180, 2185, 2186]);
+}, 439, [1, 440, 58, 155, 156, 157, 159, 162, 55, 2, 441, 565, 647, 734, 2047, 2049, 2182, 2051, 2052, 2053, 2054, 2101, 1871, 2108, 1661, 2111, 2112, 2113, 2114, 2125, 2126, 2135, 825, 2146, 1640, 650, 607, 2147, 1628, 2153, 2154, 648, 2156, 410, 649, 651, 679, 683, 2158, 2170, 2180, 2185, 2186, 2192]);

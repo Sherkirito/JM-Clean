@@ -23,11 +23,12 @@ __d(function(global,require,_i,_a,module,exports,deps){
   function summary(host){
     let n=0,good=0,cost=0;
     const last={};
-    ['home','chapter','reader','probe'].forEach(kind=>{
+    const now=Date.now();
+    ['home','chapter','reader','probe','api'].forEach(kind=>{
       const values=samples(host,kind);
       last[kind]=values[0];
       values.forEach((v,i)=>{
-        const weight=(kind==='probe'?0.35:1)*Math.pow(.72,i)/(1+(Date.now()-v.t)/86400000);
+        const weight=(kind==='probe'?0.35:kind==='api'?0.25:1)*Math.pow(.72,i)/(1+Math.max(0,now-v.t)/86400000);
         n+=weight;
         if(v.ok)good+=weight;
         cost+=weight*(v.ok?Math.min(12000,v.ms):16000);
@@ -35,7 +36,10 @@ __d(function(global,require,_i,_a,module,exports,deps){
     });
     return {last:last,good:good,score:(cost+2400)/(n+0.3)};
   }
-  function order(list){return validHosts(list).sort((a,b)=>summary(a).score-summary(b).score || Number(b===data.chosen)-Number(a===data.chosen));}
+  function order(list){
+    const rows=validHosts(list).map(host=>({host,score:summary(host).score}));
+    return rows.sort((a,b)=>a.score-b.score || Number(b.host===data.chosen)-Number(a.host===data.chosen)).map(row=>row.host);
+  }
   function activate(host){global.api_host=host;global.api_line_index=hosts().indexOf(host)+1;}
   function configure(source){
     source=Object.assign({},source,{Server:validHosts(source && source.Server),Setting:validHosts(source && source.Setting)});

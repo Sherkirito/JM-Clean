@@ -5,8 +5,8 @@ __d(function(global,require,_i,_a,module,exports,deps){
   function line(value,style,props){return el(RN.Text,Object.assign({style},props),value);}
   function frame(title,child){return el(RN.View,{style:{flex:1,paddingTop:RN.StatusBar.currentHeight||0,backgroundColor:colors.main}},el(Header,{title}),el(RN.View,{style:{flex:1,backgroundColor:palette().bg}},child));}
   function button(label,fn,color){return el(RN.TouchableOpacity,{accessibilityRole:'button',accessibilityLabel:label,onPress:fn,style:{minHeight:44,justifyContent:'center',paddingHorizontal:12}},line(label,{color,fontWeight:'600'}));}
-  function Books({navigation,standalone}){
-    const {rows,loading,error}=lib.useRows(navigation),m=layout.useLayout(!standalone),p=palette(),byId=new Map();
+  function Books({navigation,standalone,active=true}){
+    const {rows,loading,error}=lib.useRows(navigation,active),m=layout.useLayout(!standalone),p=palette(),byId=new Map();
     for(const r of rows){let b=byId.get(r.book);if(!b){b={id:r.book,title:r.title,chapters:[]};byId.set(r.book,b);}b.chapters.push(r);if(!b.cover && r.cover)b.cover=r.cover;}
     function card({item:b}){
       const active=b.chapters.find(lib.busy),count=b.chapters.filter(lib.readable).length;

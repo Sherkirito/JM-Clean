@@ -132,7 +132,9 @@ __d(function(global,require,_i,_a,module,exports,deps){
     return el(RN.Animated.View,{style:measure?{height,overflow:'hidden'}:null},
       el(RN.Animated.View,{onLayout,style:[measure?{position:'absolute',left:0,right:0,top:0}:null,{opacity:fade}]},children));
   }
-  function Field({label,children}){
+  function Field({label,children,stacked}){
+    if(stacked)return el(RN.View,{style:{marginVertical:6}},
+      el(RN.Text,{style:{fontSize:14,fontWeight:'600',color:ui.ink,marginBottom:6}},label),children);
     return el(RN.View,{style:{flexDirection:'row',alignItems:'center',minHeight:54}},
       el(RN.Text,{numberOfLines:1,style:{width:76,color:ui.ink,fontSize:14,fontWeight:'600'}},label),
       el(RN.View,{style:{flex:1}},children));
@@ -175,8 +177,9 @@ __d(function(global,require,_i,_a,module,exports,deps){
 
   function layoutOf(mode){return mode==='vertical'?'strip':mode.indexOf('spread')===0?'spread':'single';}
   function modeOf(layout,rtl){return layout==='strip'?'vertical':layout==='single'?(rtl?'rtl':'horizontal'):(rtl?'spread-rtl':'spread-ltr');}
-  function Settings({mode,background,cache,source,pairing,autoSpread,onAutoSpread,onMode,onBackground,onCache,onSource,onClose}){
-    const modeLayout=layoutOf(mode),rtl=mode==='rtl'||mode==='spread-rtl';
+  function Settings({tapTurn,onTapTurn,mode,stripRTL,background,cache,source,pairing,autoSpread,onAutoSpread,onMode,onBackground,onCache,onSource,onClose}){
+    const m=useMetrics(),width=m.readerSideSheet?m.readerSideSheetWidth:m.width;
+    const modeLayout=layoutOf(mode),rtl=modeLayout==='strip'?!!stripRTL:mode==='rtl'||mode==='spread-rtl';
     return el(Page,{title:'阅读设置',onClose},
       el(Field,{label:'阅读模式'},
         el(Segmented,{value:modeLayout,onChange:next=>onMode(modeOf(next,rtl)),items:[['strip','条漫'],['single','单页'],['spread','双页']]})),
@@ -188,6 +191,9 @@ __d(function(global,require,_i,_a,module,exports,deps){
             el(Toggle,{first:true,title:'横屏自动双页',value:!!autoSpread,onChange:onAutoSpread,
               hint:'横屏时自动切换为双页，竖屏切回单页'})))),
       el(Reveal,{open:modeLayout==='spread' && !!pairing},pairing && el(Pairing,pairing)),
+      el(Field,{label:'点按翻页',stacked:width<310},
+        el(Segmented,{value:tapTurn||'1',onChange:onTapTurn,items:require(deps[5]).modes,small:true})),
+      tapTurn==='paged' && el(RN.Text,{style:{marginBottom:10,color:ui.muted,fontSize:12}},'条漫仅滑动，单页和双页仍可点按翻页'),
       el(Field,{label:'背景'},
         el(Segmented,{value:background,onChange:onBackground,items:[['black','黑色'],['gray','深灰'],['white','白色']]})),
       el(RN.View,{style:{height:4}}),
@@ -349,4 +355,4 @@ __d(function(global,require,_i,_a,module,exports,deps){
       }));
   }
   Object.assign(exports,{valid,validCache,defaults,ui,Sheet,Settings,Interval,Cache,Source,CustomPairs});
-},2183,[55,2,729,810,2186]);
+},2183,[55,2,729,810,2186,2188]);

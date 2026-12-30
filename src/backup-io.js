@@ -1,6 +1,6 @@
 __d(function(global,require,_i,_a,module,exports,deps){
   const RN=require(deps[0]),fs=require(deps[1]),backup=require(deps[2]);
-  const base='content://com.jiaohua_cleaner.jmbackup/',delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const base='content://com.jiaohua_cleaner.jmbackup/',delay=ms=>new Promise(resolve=>{setTimeout(resolve,ms);});
   let running=false;
   async function status(dir){
     const end=Date.now()+30*60*1000;
@@ -19,7 +19,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const samples=a.f.c.filter(r=>r.length===4).length;
     const users=a.f.u.length+(a.f.a||[]).length;
     const summary='自定义规则 '+a.f.r.length+' 条，预置规则改动 '+Object.keys(a.f.p).length+' 条，手动屏蔽 '+a.f.c.length+' 条（含 '+samples+' 条学习样本），黑名单 '+users+' 人，观看记录 '+a.b.length+' 本。已有规则和页码优先保留。自定义规则最多 100 条，自动拉黑、解除拉黑和单条屏蔽分别保留最近 2000、500 和 500 项。';
-    return new Promise(resolve=>RN.Alert.alert('合并备份',summary,[{text:'取消',onPress:()=>resolve(false)},{text:'合并导入',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));
+    return new Promise(resolve=>{RN.Alert.alert('合并备份',summary,[{text:'取消',onPress:()=>resolve(false)},{text:'合并导入',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)});});
   }
   async function transfer(mode){
     if(running)return;

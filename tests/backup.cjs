@@ -47,6 +47,31 @@ function app(initial) {
   source.history.save('31',1);source.history.save('51',4);
   const compressed = gzipSync(await source.backup.create());
   const archive = target.backup.decode(gunzipSync(compressed).toString());
+  // 模拟系统在重置事务提交后、空键回收前终止进程。
+  const afterReset = app([['last_viewed_chapter_9',''],['series_history_9',''],['series_latest_view_9',''],['jm2clean.history.page.31','']]);
+  const emptyArchive = JSON.parse(await afterReset.backup.create());
+  assert.deepEqual(emptyArchive.h,[]);assert.deepEqual(emptyArchive.p,[]);
+  await afterReset.backup.restore(archive);
+  assert.equal(afterReset.values.get('last_viewed_chapter_9'),'2');
+  assert.equal(afterReset.values.get('series_latest_view_9'),'42');
+  assert.equal(await afterReset.history.position('31'),1);
+  // 模拟原生读取失败被基线包装为成功。导出不能丢记录，导入不能把本地页码替换成旧备份。
+  const pageKey='jm2clean.history.page.31',unreadable=app([[pageKey,'77']]);
+  await unreadable.rules.load();
+  const multiGet=unreadable.store.multiGet;
+  unreadable.store.multiGet=async keys=>keys.map(k=>[k,undefined]);
+  await assert.rejects(unreadable.backup.create(),/阅读进度读取失败/);
+  await assert.rejects(unreadable.backup.restore(archive),/阅读进度读取失败/);
+  assert.equal(unreadable.values.get(pageKey),'77');
+  unreadable.store.multiGet=multiGet;
+  assert.deepEqual(JSON.parse(await unreadable.backup.create()).p,[['31',77]]);
+  await unreadable.backup.restore(archive);
+  assert.equal(unreadable.values.get(pageKey),'77');
+  // 正常返回 null 的缺键仍可导入。
+  const absent=app([[pageKey,null]]);
+  assert.deepEqual(JSON.parse(await absent.backup.create()).p,[]);
+  await absent.backup.restore(archive);
+  assert.equal(absent.values.get(pageKey),'1');
   const before = await target.backup.create();
   assert(!before.includes('private'));
   const bad = JSON.parse(JSON.stringify(archive));bad.p.push(['31',-1]);

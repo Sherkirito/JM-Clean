@@ -13,6 +13,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const cardWidth=(100/cols)+'%';
     const series=data.series||[],book=String(Number(data.series_id)>0?data.series_id:data.id),groups=Math.ceil(series.length/10);
     const [group,select]=React.useState(null),[visited,setVisited]=React.useState(new Set());
+    const [resetting,setResetting]=React.useState(()=>history.isResetting(book));
     React.useEffect(()=>{
       let live=true,revision=0;select(null);setVisited(new Set());
       async function load(){
@@ -21,7 +22,15 @@ __d(function(global,require,_i,_a,module,exports,deps){
           if(live && revision===n)setVisited(new Set(value && Array.isArray(value[0])?value[0].map(String):[]));
         }catch(_){}
       }
-      load();const off=history.subscribe(load);return ()=>{live=false;off();};
+      setResetting(history.isResetting(book));
+      load();
+      const off=history.subscribe((_,id)=>{if(!id || id===book)load();});
+      const offReset=history.subscribeReset((id,busy,success)=>{
+        if(id!==book)return;
+        setResetting(busy);
+        if(success){++revision;setVisited(new Set());}
+      });
+      return ()=>{live=false;off();offReset();};
     },[book]);
     const active=group===null?(showDefault?groups-1:0):Math.min(group,groups-1);
     const dark=global.darkMode==='1',normal={backgroundColor:dark?colors.backgroundDark:colors.primary,color:dark?colors.textPrimaryDark:'#333'};
@@ -35,7 +44,11 @@ __d(function(global,require,_i,_a,module,exports,deps){
           const name='第'+number(item,i)+'话  '+(item.name||''),row=item.localRow;
           const state=row && !['ready','locked'].includes(row.state)?require(deps[4]).status(row):'';
           return el(RN.TouchableOpacity,{key:String(item.id),style:[styles.chapter,{width:cardWidth}],accessibilityRole:'button',accessibilityLabel:name,
-            onPress:()=>openLocalChapter?openLocalChapter(item,false):navigation.navigate('Chapter',{id:item.id,episode:number(item,i)})},
+            disabled:resetting,onPress:()=>{
+              if(resetting || history.isResetting(book))return;
+              if(openLocalChapter)openLocalChapter(item,false);
+              else navigation.navigate('Chapter',{id:item.id,episode:number(item,i)});
+            }},
             el(RN.Text,{numberOfLines:state?2:1,style:[styles.label,normal,visited.has(String(item.id)) && {color:colors.secondary}]},name+(state?'\n'+state:'')));
         })));
     }));

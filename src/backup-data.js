@@ -36,7 +36,16 @@ __d(function(global,require,_i,_a,module,exports,deps){
   async function readHistory(){
     const keys=(await db.getAllKeys()).filter(k=>k===modeKey || /^(?:jm2clean\.history\.page\.|series_history_|series_latest_view_|last_viewed_chapter_)[1-9]\d{0,20}$/.test(k));
     const raw=new Map();
-    for(let i=0;i<keys.length;i+=128)for(const [k,v] of await db.multiGet(keys.slice(i,i+128)))if(v!=null)raw.set(k,v);
+    for(let i=0;i<keys.length;i+=128){
+      const batch=keys.slice(i,i+128),rows=new Map(await db.multiGet(batch));
+      for(const key of batch){
+        const value=rows.get(key);
+        // 基线 multiGet 遇原生异常仍会返回成功，值为 undefined。不能当成无记录覆盖本机进度。
+        if(value===undefined)throw Error('本机阅读进度读取失败，请重试');
+        // 缺键和重置后尚未回收的空键均不导出，也不阻挡用户主动恢复。
+        if(value!==null && value!=='')raw.set(key,value);
+      }
+    }
     return raw;
   }
   function toArchive(books,raw,settings){

@@ -43,13 +43,15 @@ __d(function(global,require,_i,_a,module,exports,deps){
     const moveTo=React.useCallback((idx,animated)=>{
       const st=stateRef.current;
       stop();
+      const dragX=st.dragging?st.dragX:null;
       st.target=idx;
       st.dragging=false;
       if(!st.paneW)return;
       const target=-idx*st.paneW;
       if(!animated){pagerX.setValue(target);return;}
+      const remaining=dragX==null?1:Math.min(1,Math.abs(target-dragX)/st.paneW);
       const anim=RN.Animated.timing(pagerX,{
-        toValue:target,duration:220,easing:easeOut,useNativeDriver:true
+        toValue:target,duration:Math.round(100+120*remaining),easing:easeOut,useNativeDriver:true
       });
       activeAnimRef.current=anim;
       anim.start(()=>{if(activeAnimRef.current===anim)activeAnimRef.current=null;});
@@ -93,16 +95,18 @@ __d(function(global,require,_i,_a,module,exports,deps){
         if(w<=0){return;}
         const dx=gs.dx||0,vx=gs.vx||0;
         let target=cur;
-        if((dx<-w*COMMIT_FRAC || (vx<-FLICK_VX && dx<-FLICK_DX)) && cur<maxIdx){
+        // 宽平板上不要求拇指横跨整块屏幕的三分之一。
+        const distance=Math.min(168,w*COMMIT_FRAC);
+        if((dx<-distance || (vx<-FLICK_VX && dx<-FLICK_DX)) && cur<maxIdx){
           target=cur+1;
-        }else if((dx>w*COMMIT_FRAC || (vx>FLICK_VX && dx>FLICK_DX)) && cur>0){
+        }else if((dx>distance || (vx>FLICK_VX && dx>FLICK_DX)) && cur>0){
           target=cur-1;
         }
         goToPage(target,true);
       };
       const claim=(_e,gs)=>{
         const st=stateRef.current;
-        if(st.count<=1 || st.paneW<=0)return false;
+        if(st.count<=1 || st.paneW<=0 || gs.numberActiveTouches>1)return false;
         const absX=Math.abs(gs.dx||0),absY=Math.abs(gs.dy||0);
         if(absX<=CLAIM_DX || absY>=CLAIM_MAX_DY || absX<=absY*ANGLE_RATIO)return false;
         return !(st.active===0 && gs.dx>0 || st.active===st.count-1 && gs.dx<0);
@@ -119,15 +123,18 @@ __d(function(global,require,_i,_a,module,exports,deps){
           if(RN.Keyboard && typeof RN.Keyboard.dismiss==='function')RN.Keyboard.dismiss();
           // 已停稳时以真实页边界为准，不沿用上次抬手时的半页偏移。
           st.dragStartX=activeAnimRef.current && Number.isFinite(st.frameX)?st.frameX:-st.active*st.paneW;
+          st.dragX=st.dragStartX;
           stop();
           ensureNeighbors(st.active);
         },
         onPanResponderMove:(_e,gs)=>{
           const st=stateRef.current;
+          if(st.dragging && gs.numberActiveTouches>1){moveTo(st.active,true);return;}
           const w=st.paneW,maxIdx=Math.max(0,st.count-1);
           if(!st.dragging || w<=0)return;
           const dx=Math.max(-w,Math.min(w,gs.dx||0));
           const nextX=Math.max(-maxIdx*w,Math.min(0,st.dragStartX+dx));
+          st.dragX=nextX;
           pagerX.setValue(nextX);
           const base=-st.active*w;
           if(nextX<base-w*0.04)ensureNeighbors(st.active+1);

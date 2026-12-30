@@ -213,16 +213,7 @@ __d(function (g, r, i, a, m, e, d) {
           }), _0x12d0cc(C.API_COMBIC_SEARCH, {
             search_query: null != _0x34ebf7 ? _0x34ebf7 : "",
             page: 1
-          }, !0, !1, _0x2fbeaf), f.AsyncStorage.getItem("searchHistory").then(function (_0x570fdb) {
-            let saved;try{saved=JSON.parse(_0x570fdb);}catch(error){}
-            const _0x26e2aa=Array.isArray(saved)?saved.filter(item=>item && typeof item.title==='string').slice(0,5):[];
-            if(!_0x56f59c.live)return;
-            _0x56f59c.setState({
-              searchHistory: _0x26e2aa
-            }, function () {
-              _0x34ebf7 && _0x56f59c.setHistory(_0x34ebf7);
-            });
-          }).catch(()=>{}), _0x56f59c.hotRequest=V.default.fetchSkipEc(C.API_COMBIC_HOT_TAGS, {}, function (_0x95ed93) {
+          }, !0, !1, _0x2fbeaf), _0x56f59c.setHistory(_0x34ebf7), _0x56f59c.hotRequest=V.default.fetchSkipEc(C.API_COMBIC_HOT_TAGS, {}, function (_0x95ed93) {
             _0x56f59c.live && Array.isArray(_0x95ed93.data) && _0x95ed93.data.length > 0 && _0x56f59c.setState({
               hotTags: _0x95ed93.data.filter(tag=>typeof tag==='string')
             });
@@ -263,30 +254,17 @@ __d(function (g, r, i, a, m, e, d) {
           _0x56f59c.setState({
             text: _0x1235ba
           });
-        }, _0x56f59c.setHistory = function (_0x111e49) {
-          if ("" !== _0x111e49) {
-            var _0x4a7e53 = _0x56f59c.state.searchHistory;
-            0 === _0x4a7e53.filter(function (_0x4b1a68) {
-              return _0x4b1a68.title === _0x111e49;
-            }).length && (_0x4a7e53.length >= 5 && _0x4a7e53.pop(), _0x4a7e53.unshift({
-              title: _0x111e49
-            }), _0x56f59c.setState({
-              searchHistory: _0x4a7e53
-            }), f.AsyncStorage.setItem("searchHistory", JSON.stringify(_0x4a7e53)));
-          }
-        }, _0x56f59c.delHistory = function (_0xf1e767) {
-          if ("" !== _0xf1e767) {
-            var _0x1cb7e4 = _0x56f59c.state.searchHistory;
-            _0x1cb7e4 = _0x1cb7e4.filter(function (_0x59443f) {
-              return _0x59443f.title !== _0xf1e767;
-            }), _0x56f59c.setState({
-              searchHistory: _0x1cb7e4
-            }), f.AsyncStorage.setItem("searchHistory", JSON.stringify(_0x1cb7e4));
-          }
+        }, _0x56f59c.updateHistory = function (change) {
+          w.updateHistory(f.AsyncStorage,change).then(rows=>{
+            if(_0x56f59c.live)_0x56f59c.setState({searchHistory:rows});
+          }).catch(()=>{});
+        }, _0x56f59c.setHistory = function (text) {
+          const title=String(text||'').trim();
+          _0x56f59c.updateHistory(title ? rows=>[{title},...rows.filter(row=>row.title!==title)] : null);
+        }, _0x56f59c.delHistory = function (title) {
+          _0x56f59c.updateHistory(rows=>rows.filter(row=>row.title!==title));
         }, _0x56f59c.cleanHistory = function () {
-          _0x56f59c.setState({
-            searchHistory: []
-          }), f.AsyncStorage.setItem("searchHistory", JSON.stringify([]));
+          _0x56f59c.updateHistory(()=>[]);
         }, _0x56f59c.toggleSortModal = function () {
           _0x56f59c.setState({
             showSortModal: !_0x56f59c.state.showSortModal
@@ -392,7 +370,7 @@ __d(function (g, r, i, a, m, e, d) {
         value: function () {
           this.live=true;
           this.offBlur=this.props.navigation.addListener('blur',this.holdPosition);
-          this.offFocus=this.props.navigation.addListener('focus',this.restorePosition);
+          this.offFocus=this.props.navigation.addListener('focus',()=>{this.restorePosition();this.updateHistory();});
           this.initData();
         }
       }, {

@@ -59,7 +59,7 @@ __d(function(global,require,_i,_a,module,exports,deps){
       while((hit=shape.detect.exec(text)) && found.length<3){
         // Do not learn a substring of a long sentence. Prefer a short standalone call to action.
         const lead=text.slice(Math.max(0,hit.index-22),hit.index);
-        const anchor=/(?:^|[^㐀-鿿])([㐀-鿿]{3,10})[\s:：=→👉(（【]{0,5}$/.exec(lead);
+        const anchor=/(?:^|[^㐀-鿿])([㐀-鿿]{3,10})(?:[\s:：=→(（【]|👉){0,5}$/.exec(lead);
         if(!anchor || !pattern(anchor[1],shape.id))continue;
         if(!found.some(x=>x.anchor===anchor[1] && x.type===shape.id))found.push({anchor:anchor[1],type:shape.id});
       }

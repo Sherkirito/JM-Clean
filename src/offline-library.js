@@ -25,14 +25,28 @@ __d(function(global,require,_i,_a,module,exports,deps){
       if(listeners.size && RN.AppState.currentState==='active' && snapshot.rows.some(r=>r.state!=='verify' && busy(r)))timer=setTimeout(refresh,1250);
     });return pending;
   }
-  function useRows(navigation){
+  function useRows(navigation,enabled=true){
     const [data,set]=React.useState(snapshot);
     React.useEffect(()=>{
-      listeners.add(set);refresh();
-      if(listeners.size===1){appListener=s=>{clearTimeout(timer);if(s==='active')refresh();};RN.AppState.addEventListener('change',appListener);}
-      const off=navigation && navigation.addListener('focus',refresh);
-      return ()=>{listeners.delete(set);if(off)off();if(!listeners.size){clearTimeout(timer);RN.AppState.removeEventListener('change',appListener);}};
-    },[navigation]);return data;
+      if(!enabled)return;
+      function start(){
+        if(listeners.has(set))return;
+        listeners.add(set);set(snapshot);
+        if(listeners.size===1){
+          appListener=s=>{clearTimeout(timer);if(s==='active')refresh();};
+          RN.AppState.addEventListener('change',appListener);
+        }
+        refresh();
+      }
+      function stop(){
+        if(!listeners.delete(set) || listeners.size)return;
+        clearTimeout(timer);RN.AppState.removeEventListener('change',appListener);
+      }
+      const focus=navigation && navigation.addListener('focus',start);
+      const blur=navigation && navigation.addListener('blur',stop);
+      if(!navigation || !navigation.isFocused || navigation.isFocused())start();
+      return ()=>{if(focus)focus();if(blur)blur();stop();};
+    },[navigation,enabled]);return data;
   }
   function bookDetails(album){
     const details={id:String(album.id),description:String(album.description||'').slice(0,4000),
@@ -72,7 +86,10 @@ __d(function(global,require,_i,_a,module,exports,deps){
       const p=RN.PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE;
       if(await RN.PermissionsAndroid.request(p)!=='granted')throw Error('需要存储权限才能保存到下载目录');
     }
-    const result=await body('begin',data);await refresh();return result;
+    const result=await body('begin',data);
+    // 提交前已发出的列表查询可能还没有新任务。
+    if(pending)await pending;
+    await refresh();return result;
   }
   const readable=r=>r && (r.state==='ready'||r.state==='locked');
   function status(r){
